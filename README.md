@@ -2,7 +2,7 @@
 
 Local-dev fork of [Supercharged OpenHyperAI](https://github.com/anggara-ts/Supercharged-OpenHyperAI) (itself based on [Open Hyper AI](https://github.com/forest0xia/dota2bot-OpenHyperAI)) for Dota 2 patch **7.42**.
 
-In-game identity: **Ultimate Supercharged OpenHyperAI**. Bot name suffix remains **`.SHy`**. Chat `!about` shows this fork’s name.
+In-game identity: **Ultimate Supercharged OpenHyperAI**. Chat `!about` shows this fork’s name. Bot names use DreamLeague Season 30 tags (no `.SHy` suffix).
 
 - **This repo:** https://github.com/shuangliu1993/dota2_ultimate_supercharged_hyperopenai_bot
 - **Upstream Supercharged:** https://github.com/anggara-ts/Supercharged-OpenHyperAI
@@ -27,7 +27,7 @@ This project is meant to be played via **Local Dev Script**, not by editing the 
    - **Bot script:** **Local Dev Script** (for Radiant and Dire)
    - **Enable Cheats:** on (needed for Fretbots)
 4. Join **slot 1** for mid by default (`Customize.Slot_Roles = { 2, 1, 3, 4, 5 }`). Other slots: 2 carry, 3 offlane, 4 soft support, 5 hard support.
-5. Start the game. Bots should be named `*.SHy`. Type `!about` — it should say **Ultimate Supercharged OpenHyperAI**.
+5. Start the game. Bots should look like `Liquid.m1CKe` / `Spirit.Yatoro` (DL S30 tags). Type `!about` — it should say **Ultimate Supercharged OpenHyperAI**.
 
 If names look like Valve defaults, Local Dev is not loading this folder.
 
@@ -61,7 +61,7 @@ That overlay wins over `bots/customize/` (see `bots/lib/systems/custom_loader.lu
 | Area | Change |
 |---|---|
 | Branding | Welcome / `!about` → **Ultimate Supercharged OpenHyperAI** |
-| Bot names | Random **DreamLeague Season 30** team tags + rosters (`Show_Team_Names`); suffix `.SHy` |
+| Bot names | Random **DreamLeague Season 30** team tags + rosters (`Show_Team_Names`); no `.SHy` suffix |
 | Roles | Lobby **slot 1 defaults to mid** via `Customize.Slot_Roles` |
 | Fretbots | Vendored into `bots/`; cfg bootstrap auto-start + F7 fallback; default difficulty **0**, vote still enabled |
 | Push bias (Fretbots only) | With Fretbots on: from **20:00** prefer team push; wipe (**≥4** dead) hard push floor. Default AI unchanged. |

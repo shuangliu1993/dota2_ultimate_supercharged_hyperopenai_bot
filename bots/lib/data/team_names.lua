@@ -1,5 +1,5 @@
--- Bot name lists. defaultPostfix is the SHy tag on bot names (Supercharged OpenHyperAI).
--- Pro team pool: DreamLeague Season 30 participants (Dec 2026, 24 teams). Rosters from Dot Esports / ESL.
+-- Bot name lists. Pro team pool: DreamLeague Season 30 participants (Dec 2026, 24 teams).
+-- defaultPostfix is optional (empty = no script tag on names).
 if GetScriptDirectory == nil then
 	GetScriptDirectory = function()
 		return "bots"
@@ -8,7 +8,7 @@ end
 local Utils = require(GetScriptDirectory() .. "/lib/systems/utils")
 local CustomLoader = require(GetScriptDirectory() .. "/lib/systems/custom_loader")
 local TeamNames = {}
-TeamNames.defaultPostfix = "SHy"
+TeamNames.defaultPostfix = ""
 TeamNames.maxTeamSize = 12
 -- Even indices → Radiant, odd → Dire (see buildTeamNames). Keep count even before the ADD filler.
 local teamList = {
@@ -89,15 +89,22 @@ local function buildTeamNames(customNames, customTeamName)
 	end
 	local showTeamNames = CustomLoader.Enable and CustomLoader.Show_Team_Names
 	local teamName = customTeamName and customTeamName ~= "" and customTeamName or teamList[teamIndex].name
+	local postfix = TeamNames.defaultPostfix
 	local botNames = {}
 	for _ = 1, TeamNames.maxTeamSize do
 		local playerName = table.remove(names, 1)
 		if Utils.HasValue(customPlayerNames, playerName) then
 			table.insert(botNames, playerName)
 		elseif showTeamNames then
-			table.insert(botNames, teamName .. "." .. playerName .. "." .. TeamNames.defaultPostfix)
+			if postfix ~= nil and postfix ~= "" then
+				table.insert(botNames, teamName .. "." .. playerName .. "." .. postfix)
+			else
+				table.insert(botNames, teamName .. "." .. playerName)
+			end
+		elseif postfix ~= nil and postfix ~= "" then
+			table.insert(botNames, playerName .. "." .. postfix)
 		else
-			table.insert(botNames, playerName .. "." .. TeamNames.defaultPostfix)
+			table.insert(botNames, playerName)
 		end
 	end
 	return botNames

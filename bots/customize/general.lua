@@ -137,7 +137,7 @@ Customize.Dire_Names = {
 	"Random",
 }
 
--- Set to true to show team name tags in bot names (e.g. "Liquid.m1CKe.SHy"), or false to hide them (e.g. "m1CKe.SHy").
+-- Set to true to show team name tags in bot names (e.g. "Liquid.m1CKe"), or false to hide them (e.g. "m1CKe").
 -- Random tags come from DreamLeague Season 30 participants (bots/lib/data/team_names.lua).
 Customize.Show_Team_Names = true
 
