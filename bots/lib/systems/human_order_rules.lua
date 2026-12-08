@@ -40,6 +40,9 @@ Rules.FORCE_REJOIN_HP = 0.5
 -- on the other lanes (Orders.CapForOrder).
 Rules.ASK_DESIRE = 0.75
 Rules.FORCED_DESIRE = 0.97
+-- A human attack call on an enemy tower / barracks / ancient (ping or !push with a building): beat farm
+-- ABSOLUTE (~0.9) and most other modes even on a single ask, while still yielding to hard retreat / dodge.
+Rules.BUILDING_PUSH_DESIRE = 0.97
 Rules.LEAVE_HP = 0.3
 Rules.RETREAT_YIELD = 0.9
 
@@ -50,10 +53,11 @@ local function Remap(value, fromLow, fromHigh, toLow, toHigh)
 end
 
 -- The mode desire of an order of `tier` for a bot at `hp` (0-1); `retreatDesire`: the bot's own retreat desire from
--- its last think, or nil.
-function Rules.OrderDesire(tier, hp, retreatDesire)
-	local forced = tier ~= nil and tier ~= "ask"
-	local base = forced and Rules.FORCED_DESIRE or Rules.ASK_DESIRE
+-- its last think, or nil. `opts`: optional { buildingPush = true } for a push aimed at an enemy tower/rax/ancient.
+function Rules.OrderDesire(tier, hp, retreatDesire, opts)
+	local buildingPush = type(opts) == "table" and opts.buildingPush == true
+	local forced = (tier ~= nil and tier ~= "ask") or buildingPush
+	local base = buildingPush and Rules.BUILDING_PUSH_DESIRE or (forced and Rules.FORCED_DESIRE or Rules.ASK_DESIRE)
 	local low = forced and Rules.FORCE_MIN_HP or Rules.LEAVE_HP
 	local desire = base * Remap(hp or 1, low, 0.6, 0.6, 1)
 	if forced and retreatDesire ~= nil and retreatDesire >= Rules.RETREAT_YIELD then

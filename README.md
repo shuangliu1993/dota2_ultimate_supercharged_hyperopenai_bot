@@ -65,6 +65,7 @@ That overlay wins over `bots/customize/` (see `bots/lib/systems/custom_loader.lu
 | Roles | Lobby **slot 1 defaults to mid** via `Customize.Slot_Roles` |
 | Fretbots | Vendored into `bots/`; cfg bootstrap auto-start + F7 fallback; default difficulty **0**, vote still enabled |
 | Push bias (Fretbots only) | With Fretbots on: from **20:00** prefer team push; wipe (**≥4** dead) hard push floor. Default AI unchanged. |
+| Human tower/rax ping | First ping on an enemy tower/barracks is **force-near** at desire **0.97** (beats farm) |
 | Meepo | **Banned** in `Customize.Ban` for now (7.42 mid/late hang, often around Aegis fights). Forced lineup picks still work for testing. |
 | Tooling | `tools/sync-upstream.ps1`, `tools/verify-local-dev.ps1` |
 

@@ -984,12 +984,17 @@ local function StartPingOrder(human, ping, tickBot)
 		end
 	end
 	local tier = kind == "danger" and "ask" or Rules.Tier(current.count)
+	-- First ping on an enemy tower / barracks / ancient: force-near so nearby bots push that lane hard
+	-- without needing a second insist ping (desire is also raised in BaseDesire via BUILDING_PUSH_DESIRE).
+	if kind == "push" and found.enemyBuilding ~= nil and tier == "ask" then
+		tier = "force-near"
+	end
 	local acked = nil
-	if current.count >= 2 then
+	if current.count >= 2 or (kind == "push" and found.enemyBuilding ~= nil) then
 		-- The order is forced now: a reason not said yet is dropped, and the bots that already said their line for
 		-- this chain don't say it again.
 		DropRefusals()
-		acked = prev.acked
+		acked = prev ~= nil and prev.acked or nil
 	end
 	local via = current.count >= 2 and "insist" or "ping"
 	local order, verdict = Orders.Start(kind, via, human, loc, found, tickBot, tier, current.count, acked)
@@ -1338,8 +1343,12 @@ end
 
 -- The order's desire for this bot before a dodge (Rules.OrderDesire): a request 0.75, a forced order 0.97, fading
 -- with HP and kept under a strong retreat. A danger back-off (order nil) uses the request's.
+-- Push aimed at an enemy tower / barracks / ancient uses BUILDING_PUSH_DESIRE so farm does not win.
 local function BaseDesire(bot, order)
-	return Rules.OrderDesire(order ~= nil and order.tier or "ask", Fu.GetHP(bot), RetreatDesireNow(bot))
+	local buildingPush = order ~= nil and order.kind == "push" and order.building ~= nil
+	return Rules.OrderDesire(order ~= nil and order.tier or "ask", Fu.GetHP(bot), RetreatDesireNow(bot), {
+		buildingPush = buildingPush,
+	})
 end
 
 -- The order's desire for this bot: BaseDesire, under a running dodge (YieldToDodge).
