@@ -57,10 +57,9 @@ Customize.Localization = "en"
 -- Please note that it is not 100% guaranteed that the banned hero will not be picked; for example if you banned too many heroes
 -- like near 100% of the heroes, bots will need to randomly pick heroes regardless of the ban list to continue the game.
 Customize.Ban = {
-	-- Patch 7.42: every game with a Meepo bot so far froze (the game stops responding, no script error); games
-	-- without him ran to the end. Banned until the cause is found (#139). A forced pick in Radiant_Heros /
-	-- Dire_Heros still plays him, for testing.
-	-- "npc_dota_hero_meepo", -- unbanned for local Meepo hang fix test
+	-- Patch 7.42 / Local Dev: bot Meepo still freezes mid/late (often around Aegis fights). Banned for now;
+	-- a forced pick in Radiant_Heros / Dire_Heros still plays him for testing.
+	"npc_dota_hero_meepo",
 }
 
 --[[

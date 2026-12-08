@@ -27,6 +27,8 @@ local Fretbots = {
 	Team_Push_Bias_Start = 20 * 60,
 	-- When this many enemy heroes are dead (">3 died" → 4), farm is capped and push floors to ~0.99.
 	Wipe_Dead_Min = 4,
+
+	-- Meepo is banned in Customize.Ban (general.lua) for now: late-game hang with bot Meepo / Aegis fights.
 }
 
 return Fretbots
