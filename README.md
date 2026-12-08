@@ -1,118 +1,132 @@
-# Supercharged OpenHyperAI
+# Ultimate Supercharged OpenHyperAI
 
-Dota 2 bot scripts for patch **7.42**: smarter laning, fights, retreats, runes and objectives, with up-to-date item
-and skill builds for every hero.
+Local-dev fork of [Supercharged OpenHyperAI](https://github.com/anggara-ts/Supercharged-OpenHyperAI) (itself based on [Open Hyper AI](https://github.com/forest0xia/dota2bot-OpenHyperAI)) for Dota 2 patch **7.42**.
 
-- **Steam Workshop:** [Supercharged OpenHyperAI for 7.42](https://steamcommunity.com/sharedfiles/filedetails/?id=3843444501)
-- **What's new:** [releases](https://github.com/anggara-ts/Supercharged-OpenHyperAI/releases)
-- **Known limitations** (what bots can't do because of the bot API): [discussion #50](https://github.com/anggara-ts/Supercharged-OpenHyperAI/discussions/50)
-- **Questions and feedback:** [discussions](https://github.com/anggara-ts/Supercharged-OpenHyperAI/discussions) or [issues](https://github.com/anggara-ts/Supercharged-OpenHyperAI/issues)
+In-game identity: **Ultimate Supercharged OpenHyperAI**. Bot name suffix remains **`.SHy`**. Chat `!about` shows this fork’s name.
+
+- **This repo:** https://github.com/shuangliu1993/dota2_ultimate_supercharged_hyperopenai_bot
+- **Upstream Supercharged:** https://github.com/anggara-ts/Supercharged-OpenHyperAI
+- **Upstream Workshop (reference only):** [Supercharged OpenHyperAI](https://steamcommunity.com/sharedfiles/filedetails/?id=3843444501)
+
+This project is meant to be played via **Local Dev Script**, not by editing the Steam Workshop download.
 
 ---
 
-## Play
+## Play (Local Dev)
 
-1. Subscribe to [Supercharged OpenHyperAI for 7.42](https://steamcommunity.com/sharedfiles/filedetails/?id=3843444501)
-   on the Steam Workshop and let Steam finish the download.
-2. In Dota 2: **Play** → **Custom Lobbies** → **+ Create**, then **Edit Lobby Settings**:
-   - Server location: **Local Host** (third-party bot scripts only run on a local server; the "Play vs Bots" menu
-     can't use them).
-   - Bot Settings: choose the subscribed script for both Radiant and Dire.
-3. Join a team. The slot you take is your role: 1 carry (safe lane), 2 mid, 3 offlane, 4 soft support, 5 hard
-   support. The bots fill the other roles.
-4. Start the game. When the script loaded, the bots' names end with **`.SHy`**.
+1. Clone this repo to a writable path (not under Program Files).
+2. Point Dota’s bot folder at this repo’s `bots/` (junction/symlink). Example on Windows:
 
-If the bots play with Valve's default names, the script didn't load: see
-[Run from this repository](#run-from-this-repository), or link the Workshop folder the same way (step 2 there,
-with the Workshop folder `<Steam>/steamapps/workshop/content/570/3843444501` as the source).
+   ```bat
+   mklink /J "C:\Program Files (x86)\Steam\steamapps\common\dota 2 beta\game\dota\scripts\vscripts\bots" "C:\path\to\this-repo\bots"
+   ```
 
-## Settings
+   Or run `tools/verify-local-dev.ps1` after linking to confirm the wiring.
+3. In Dota 2: **Play → Custom Lobbies → Create → Edit Lobby Settings**:
+   - **Server Location:** Local Host
+   - **Bot script:** **Local Dev Script** (for Radiant and Dire)
+   - **Enable Cheats:** on (needed for Fretbots)
+4. Join **slot 1** for mid by default (`Customize.Slot_Roles = { 2, 1, 3, 4, 5 }`). Other slots: 2 carry, 3 offlane, 4 soft support, 5 hard support.
+5. Start the game. Bots should be named `*.SHy`. Type `!about` — it should say **Ultimate Supercharged OpenHyperAI**.
 
-Picks, bans, the bot language, chat and other options are in `customize/general.lua` in the Workshop folder
-(`<Steam>/steamapps/workshop/content/570/3843444501`; `bots/customize/general.lua` in this repository). Comments
-explain each one. A Workshop update replaces that file. To keep your settings, copy the whole `customize` folder to
+If names look like Valve defaults, Local Dev is not loading this folder.
+
+### Fretbots (difficulty bonuses)
+
+Fretbots is **vendored in this repo** under `bots/FretBots/` (not a separate branch).
+
+- After hero selection starts, the script **auto-requests** `script_reload_code bots/FretBots` (lobby must have **Enable Cheats**).
+- Backup: press **F7** (`exec sohai_fretbots`) if auto-reload did not fire.
+- Difficulty **vote** is on; **default difficulty is 0** when nobody votes (`bots/customize/fretbots.lua`).
+
+Settings that should survive upstream syncs belong in:
 
 ```text
 <Steam>/steamapps/common/dota 2 beta/game/dota/scripts/vscripts/game/customize
 ```
 
-and edit the copy there; it wins over the one in the script. A copy made before the folder names went lowercase
-(`game/Customize`) still works. Per-hero overrides go in `customize/hero/` (see `customize/hero/viper.lua` for an <!-- restructure:keep -->
-example).
+That overlay wins over `bots/customize/` (see `bots/lib/systems/custom_loader.lua`).
+
+---
+
+## What this fork changes (vs upstream Supercharged)
+
+| Area | Change |
+|---|---|
+| Branding | Welcome / `!about` → **Ultimate Supercharged OpenHyperAI** |
+| Roles | Lobby **slot 1 defaults to mid** via `Customize.Slot_Roles` |
+| Fretbots | Vendored into `bots/`; auto-reload + F7 cfg; default difficulty **0**, vote still enabled |
+| Meepo | Clone bodies no longer run full mode/item AI + offensive Poof storms (7.42 hang mitigation); Meepo is not banned by default here so you can test |
+| Tooling | `tools/sync-upstream.ps1`, `tools/verify-local-dev.ps1` |
+
+---
+
+## Settings
+
+Edit durable settings under `vscripts/game/customize/` when possible:
+
+| File | Purpose |
+|---|---|
+| `general.lua` | Bans, forced picks, language, `Slot_Roles`, MatchTrace, etc. |
+| `fretbots.lua` | Default difficulty, ally scale, vote, sounds |
+| `hero/*.lua` | Per-hero overrides |
+
+Repo defaults live in `bots/customize/` and are the fallback if the overlay is missing.
+
+### Useful Customize knobs
+
+- `Customize.Slot_Roles` — lobby slot → role (`{ 2, 1, 3, 4, 5 }` = first slot mid)
+- `Customize.Ban` / `Radiant_Heros` / `Dire_Heros` / `Debug_Ally_Heros` / `Debug_Enemy_Heros`
+- `Customize.MatchTrace` — console decision logging
+
+---
 
 ## In-game chat commands
 
 | Command | What it does |
 |---|---|
 | `!pos X` | Swap your role with a bot (e.g. `!pos 2` for mid); before the horn |
-| `!Xpos Y` | Swap the players on positions X and Y (e.g. `!3pos 5`; the same command again swaps them back); before the horn |
+| `!Xpos Y` | Swap positions X and Y; before the horn |
 | `!pick HERO` | Force a bot pick |
-| `!ban HERO` | Ban a hero from bot picks; during the draft |
-| `!sp XX` | Bot language: `en`, `ru`, `ja`, `zh`, `id`. `!speak` does the same. `jp` is accepted as Japanese. One bot confirms a set language in all chat (so the other team's bots switch too); an unknown code is refused in team chat. |
-| `!about` | One bot per team says the script name, version and where to send feedback (the Workshop page) |
+| `!ban HERO` | Ban a hero from bot picks during draft |
+| `!sp XX` | Bot language: `en`, `ru`, `ja`, `zh`, `id` |
+| `!about` | Script name + version |
 
 ---
 
-## Run from this repository
+## Keep up with upstream
 
-For the newest changes before they reach the Workshop, or to work on the scripts.
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/sync-upstream.ps1
+```
 
-1. **Get the code**: `git clone https://github.com/anggara-ts/Supercharged-OpenHyperAI.git`, or download
-   [the `main` zip](https://github.com/anggara-ts/Supercharged-OpenHyperAI/archive/refs/heads/main.zip) and extract it.
-2. **Put its `bots` folder where Dota loads bot scripts**: `<Steam>/steamapps/common/dota 2 beta/game/dota/scripts/vscripts/bots`.
-   The repository's `bots/` folder is that folder (`.../vscripts/bots/bot_generic.lua` is the repository's
-   `bots/bot_generic.lua`). Rename an existing `bots` folder first (e.g. `bots_old`). Either copy the repository's
-   `bots` folder there, or link it so updates apply at once:
-   - Windows (Command Prompt as Administrator):
-     ```bat
-     mklink /d "C:\Program Files (x86)\Steam\steamapps\common\dota 2 beta\game\dota\scripts\vscripts\bots" "C:\path\to\Supercharged-OpenHyperAI\bots"
-     ```
-   - macOS / Linux:
-     ```bash
-     ln -s "/path/to/Supercharged-OpenHyperAI/bots" "<Steam>/steamapps/common/dota 2 beta/game/dota/scripts/vscripts/bots"
-     ```
-   Contributors use `node tools/export-bots.js` instead, which copies only the bot scripts (see
-   [`CONTRIBUTING.md`](CONTRIBUTING.md)).
-3. **Play** as above, but choose **Local Dev Script** in Bot Settings.
+- `origin` → this fork  
+- `upstream` → `anggara-ts/Supercharged-OpenHyperAI`  
 
-The helper scripts in [`install/`](install/README.md) do step 2 for the Workshop folder.
+Do **not** edit `steamapps/workshop/content/570/3843444501` for lasting changes; Workshop updates overwrite that folder.
+
+---
 
 ## Project layout
 
 | Path | What it is |
 |---|---|
-| `bots/` | The bot scripts: exactly what goes into Dota's `vscripts/bots` |
-| `bots/heroes/` | One file per hero: skill build, item build, ability use |
-| `bots/lib/` | Shared libraries and systems (push, defend, wards, items, roles, ...) |
-| `bots/customize/` | Player settings (picks, bans, language) |
-| `bots/mode_*_generic.lua` | Bot modes (laning, farm, retreat, push, defend, roshan, runes, ...) |
-| `tools/` | Developer tools (log splitter, game review, test tracker, bot-script export) |
-| `tests/` | LuaJIT tests against a stub bot API |
-| `docs/` | Notes, e.g. what the bot API really exposes |
-| `install/` | Link helpers for the Workshop folder |
-| `workshop/` | Workshop page cover images |
+| `bots/` | Scripts loaded by Local Dev (`vscripts/bots`) |
+| `bots/heroes/` | Per-hero skill/item/ability logic |
+| `bots/lib/` | Shared systems |
+| `bots/customize/` | Default settings (overlay in `game/customize` wins) |
+| `bots/FretBots/` | Vendored Fretbots difficulty plugin |
+| `bots/Buff/` | Lighter Buff alternative (`script_reload_code bots/Buff/buff`) |
+| `bots/mode_*_generic.lua` | Bot modes |
+| `tools/` | Dev helpers (sync, verify, logs, export, …) |
+| `tests/` | LuaJIT tests |
 
-More on the libraries: [`bots/lib/README.md`](bots/lib/README.md). The optional Fretbots / Buff plugin (extra gold,
-XP and neutral items for bots) lives on the [`plugin-fretbots`](../../tree/plugin-fretbots) branch.
-
-## Contributing
-
-[`CONTRIBUTING.md`](CONTRIBUTING.md) covers the setup (git hooks, signed commits, getting the scripts into Dota),
-test games and the issue → PR → game test → merge flow. The rules for code and PRs are in
-[`AGENTS.md`](AGENTS.md).
+---
 
 ## Credits
 
-Supercharged OpenHyperAI continues **Open Hyper AI (OHA)** by **forest0xia**
-([dota2bot-OpenHyperAI](https://github.com/forest0xia/dota2bot-OpenHyperAI)), which itself builds on Valve's
-default bots and earlier community scripts: jmz / New Beginner AI, ryndrb, adamqqq, fretmute (Fretbots) and others.
-The Linux install script is based on ashoktamang's
-[dota2bot-OpenHyperAI-linux-patcher](https://github.com/ashoktamang/dota2bot-OpenHyperAI-linux-patcher).
-Thanks to all of them.
+Built on **Supercharged OpenHyperAI** ([anggara-ts](https://github.com/anggara-ts/Supercharged-OpenHyperAI)) and **Open Hyper AI** ([forest0xia](https://github.com/forest0xia/dota2bot-OpenHyperAI)), with Fretbots heritage from fretmute and earlier community bot scripts.
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE). It keeps the MIT notice of the upstream project
-([forest0xia/dota2bot-OpenHyperAI](https://github.com/forest0xia/dota2bot-OpenHyperAI), Copyright (c) 2024 Mingyou
-Xia) next to this project's own copyright line. `bots/lib/vendor/json.lua` (dkjson by David Heiko Kolf) keeps its own MIT
-notice inside the file. Every copy of the scripts, the Workshop upload included, ships with `LICENSE`.
+MIT, see [`LICENSE`](LICENSE). Upstream MIT notices are preserved.
