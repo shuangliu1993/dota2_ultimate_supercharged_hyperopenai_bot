@@ -1,6 +1,6 @@
-# Verify Supercharged Local Dev wiring (junction + customize overlay + SHy markers).
+# Verify Supercharged Local Dev wiring (junction + customize overlay + SOHAI markers).
 # Does not launch Dota; after this passes, create a Local Host lobby, choose
-# Local Dev Script, confirm bots are named *.SHy, and type !about in chat.
+# Local Dev Script, confirm bots use DL S30 tags (e.g. Liquid.m1CKe), and type !about in chat.
 
 $ErrorActionPreference = "Stop"
 $cloneBots = Resolve-Path (Join-Path $PSScriptRoot "..\bots")
@@ -29,7 +29,8 @@ Check "heroes/" (Test-Path (Join-Path $bots "heroes")) "SOHAI layout"
 Check "FretBots/" (Test-Path (Join-Path $bots "FretBots")) "vendored plugin"
 Check "FretBotsBootstrap.lua" (Test-Path (Join-Path $bots "FretBotsBootstrap.lua")) "early server inject"
 Check "about_rules.lua" (Test-Path (Join-Path $bots "lib\systems\about_rules.lua")) "!about"
-Check "SHy postfix" ((Select-String -Path (Join-Path $bots "lib\data\team_names.lua") -Pattern 'defaultPostfix = "SHy"' -Quiet)) "team_names"
+Check "DL S30 names" ((Select-String -Path (Join-Path $bots "lib\data\team_names.lua") -Pattern 'DreamLeague Season 30' -Quiet)) "team_names"
+Check "no SHy postfix" ((Select-String -Path (Join-Path $bots "lib\data\team_names.lua") -Pattern 'defaultPostfix = ""' -Quiet)) "team_names"
 Check "game/customize" (Test-Path $customize) $customize
 if (Test-Path $customize) {
 	Check "customize is SOHAI" ((Select-String -Path $customize -Pattern "3843444501" -Quiet)) "workshop id"
