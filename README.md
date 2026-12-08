@@ -35,14 +35,14 @@ If names look like Valve defaults, Local Dev is not loading this folder.
 
 Fretbots is **vendored in this repo** under `bots/FretBots/` (not a separate branch).
 
-The difficulty vote is a **server** script. Bot AI cannot reliably start it, so:
+It is a **server** script. Local Host auto-injects it when **Enable Cheats** is on:
 
-1. Lobby **Enable Cheats** must be on.
-2. After hero selection starts, press **F7** once (`exec sohai_fretbots` → `script_reload_code bots/FretBots`).
-3. Chat should show a language line, then **Difficulty voting is now open** — type `0`–`10`.
-4. Console should print `[SHy-FRETTBOTS] enabled`. If you never see that, Fretbots did not load and there is no vote.
+1. Lobby **Enable Cheats** on (required). Do **not** need F7 if bootstrap works.
+2. Map start runs `listenserver.cfg` / `server.cfg` / `lan_server.cfg` → `exec sohai_fretbots_bootstrap` → `script_reload_code bots/FretBotsBootstrap`.
+3. At hero selection, bootstrap loads full Fretbots. Chat shows the vote — type `0`–`10`.
+4. Console should print `[SHy-FRETTBOTS] bootstrap` then `[SHy-FRETTBOTS] enabled`.
 
-`autoexec.cfg` binds F7; cfg copy: `install/cfg/sohai_fretbots.cfg`. Default difficulty is **0** when nobody votes (`bots/customize/fretbots.lua`).
+**Fallback:** press **F7** (`exec sohai_fretbots`) if the vote never appears. Cfg copies live in `install/cfg/` (synced into `<dota>/game/dota/cfg`). Default difficulty is **0** when nobody votes (`bots/customize/fretbots.lua`).
 
 Settings that should survive upstream syncs belong in:
 
@@ -60,7 +60,7 @@ That overlay wins over `bots/customize/` (see `bots/lib/systems/custom_loader.lu
 |---|---|
 | Branding | Welcome / `!about` → **Ultimate Supercharged OpenHyperAI** |
 | Roles | Lobby **slot 1 defaults to mid** via `Customize.Slot_Roles` |
-| Fretbots | Vendored into `bots/`; auto-reload + F7 cfg; default difficulty **0**, vote still enabled |
+| Fretbots | Vendored into `bots/`; cfg bootstrap auto-start + F7 fallback; default difficulty **0**, vote still enabled |
 | Meepo | Clone bodies no longer run full mode/item AI + offensive Poof storms (7.42 hang mitigation); Meepo is not banned by default here so you can test |
 | Tooling | `tools/sync-upstream.ps1`, `tools/verify-local-dev.ps1` |
 

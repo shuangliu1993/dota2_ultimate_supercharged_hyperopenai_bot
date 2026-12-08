@@ -156,7 +156,7 @@ Customize.Push_Frequency = 1
 Customize.Slot_Roles = { 2, 1, 3, 4, 5 }
 
 -- Fretbots settings: bots/customize/fretbots.lua (durable overlay: vscripts/game/customize/fretbots.lua).
--- Local Dev auto-requests script_reload after hero selection when lobby Enable Cheats is on; backup bind: F7.
+-- Local Host cfg bootstrap (listenserver/lan_server → FretBotsBootstrap) when Enable Cheats is on; F7 is fallback.
 
 -- Make bots think less, 0: fully think through every tick, 1 to 10: sample heavy item/ability
 -- rescans less often when already attacking a valid target (safe: ~every 3 frames * ThinkLess).

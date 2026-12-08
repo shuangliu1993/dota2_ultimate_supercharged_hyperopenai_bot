@@ -1025,12 +1025,13 @@ local function initPickTimes()
 	end
 	pickState.initialized = true
 end
--- Auto-start Fretbots once hero selection is live. Requires lobby "Enable Cheats".
--- Bot VM almost never can script_reload server code even when SendToConsole "succeeds".
--- Treat auto-reload as best-effort; always tell the host to press F7 so the vote appears.
+-- Best-effort Fretbots start from the bot VM. Preferred path is cfg bootstrap
+-- (listenserver/server/lan_server → sohai_fretbots_bootstrap). Enable Cheats required.
+-- F7 remains a fallback if the vote never appears.
 local function fireFretbotsReload()
 	local cmds = {
 		"sv_cheats 1",
+		"script_reload_code bots/FretBotsBootstrap",
 		"script_reload_code bots/FretBots",
 		"script_reload_code bots/fretbots",
 	}
@@ -1043,16 +1044,16 @@ local function fireFretbotsReload()
 		end
 	end
 	if (not sent) and type(SendToConsole) == "function" then
-		sent = pcall(SendToConsole, "sv_cheats 1; script_reload_code bots/FretBots")
+		sent = pcall(SendToConsole, "sv_cheats 1; script_reload_code bots/FretBotsBootstrap")
 	end
 	return sent
 end
-local function chatFretbotsF7Reminder()
+local function chatFretbotsFallbackReminder()
 	if _G.__SOHAI_FretbotsChatReminded then
 		return
 	end
-	-- Wait a few seconds so draft UI is up; only the Radiant hero_selection should spam all-chat once.
-	if GetTeam() ~= TEAM_RADIANT or GameTime() < 4 then
+	-- Late reminder only: give cfg bootstrap time to open the vote first.
+	if GetTeam() ~= TEAM_RADIANT or GameTime() < 20 then
 		return
 	end
 	local reminded = false
@@ -1062,7 +1063,7 @@ local function chatFretbotsF7Reminder()
 			pcall(
 				member.ActionImmediate_Chat,
 				member,
-				"[SHy] Difficulty vote: Enable Cheats, then press F7. Chat a number 0-10 (default 0).",
+				"[SHy] No difficulty vote? Enable Cheats + press F7. Chat 0-10 (default 0).",
 				true
 			)
 			reminded = true
@@ -1082,7 +1083,7 @@ local function tryAutoStartFretbots()
 	then
 		return
 	end
-	chatFretbotsF7Reminder()
+	chatFretbotsFallbackReminder()
 	local now = GameTime()
 	_G.__SOHAI_FretbotsNextTryAt = _G.__SOHAI_FretbotsNextTryAt or 0
 	_G.__SOHAI_FretbotsTryCount = _G.__SOHAI_FretbotsTryCount or 0
@@ -1095,7 +1096,7 @@ local function tryAutoStartFretbots()
 	if _G.__SOHAI_FretbotsTryCount == 1 or _G.__SOHAI_FretbotsTryCount % 5 == 0 then
 		pcall(
 			print,
-			"[SHy-FRETTBOTS] Enable Cheats, then press F7 (exec sohai_fretbots). Console should show '[SHy-FRETTBOTS] enabled' and a difficulty vote in chat."
+			"[SHy-FRETTBOTS] waiting for cfg bootstrap (Enable Cheats). Expect '[SHy-FRETTBOTS] bootstrap' then 'enabled'. Fallback: F7."
 		)
 	end
 end

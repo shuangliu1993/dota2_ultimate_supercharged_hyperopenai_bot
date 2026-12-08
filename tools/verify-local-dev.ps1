@@ -26,7 +26,8 @@ if (-not (Test-Path -LiteralPath $bots)) {
 
 Check "bot_generic.lua" (Test-Path (Join-Path $bots "bot_generic.lua")) "entry script"
 Check "heroes/" (Test-Path (Join-Path $bots "heroes")) "SOHAI layout"
-Check "no FretBots" (-not (Test-Path (Join-Path $bots "FretBots"))) "not original OHA"
+Check "FretBots/" (Test-Path (Join-Path $bots "FretBots")) "vendored plugin"
+Check "FretBotsBootstrap.lua" (Test-Path (Join-Path $bots "FretBotsBootstrap.lua")) "early server inject"
 Check "about_rules.lua" (Test-Path (Join-Path $bots "lib\systems\about_rules.lua")) "!about"
 Check "SHy postfix" ((Select-String -Path (Join-Path $bots "lib\data\team_names.lua") -Pattern 'defaultPostfix = "SHy"' -Quiet)) "team_names"
 Check "game/customize" (Test-Path $customize) $customize
@@ -34,9 +35,20 @@ if (Test-Path $customize) {
 	Check "customize is SOHAI" ((Select-String -Path $customize -Pattern "3843444501" -Quiet)) "workshop id"
 }
 
+$cfgDir = "C:\Program Files (x86)\Steam\steamapps\common\dota 2 beta\game\dota\cfg"
+Check "sohai_fretbots_bootstrap.cfg" (Test-Path (Join-Path $cfgDir "sohai_fretbots_bootstrap.cfg")) "auto-inject"
+Check "listenserver.cfg" (
+	(Test-Path (Join-Path $cfgDir "listenserver.cfg")) -and
+	(Select-String -Path (Join-Path $cfgDir "listenserver.cfg") -Pattern "sohai_fretbots_bootstrap" -Quiet)
+) "exec bootstrap"
+Check "lan_server.cfg bootstrap" (
+	(Test-Path (Join-Path $cfgDir "lan_server.cfg")) -and
+	(Select-String -Path (Join-Path $cfgDir "lan_server.cfg") -Pattern "sohai_fretbots_bootstrap" -Quiet)
+) "Local Host inject"
+
 Write-Host ""
 if ($failed -eq 0) {
-	Write-Host "VERIFY_FS_OK — next: Local Host lobby, Bot Settings = Local Dev Script, expect *.SHy and !about"
+	Write-Host "VERIFY_FS_OK — next: Local Host + Enable Cheats + Local Dev Script (no F7); expect [SHy-FRETTBOTS] bootstrap/enabled and difficulty vote"
 	exit 0
 }
 Write-Host "VERIFY_FS_FAILED ($failed checks)"
