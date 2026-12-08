@@ -19,6 +19,14 @@ local Fretbots = {
 
 	-- Set to play chatwheel taunt sounds when human player died
 	Player_Death_Sound = true,
+
+	-- Fretbots-only bot AI: mid/late team push vs split farm (bots/lib/systems/team_push_bias.lua).
+	-- Off for default Local Dev when Fretbots is not loaded. Requires Fretbots active this match.
+	Aggressive_Team_Push = true,
+	-- From this DotaTime (seconds; turbo uses 12:00 if unset), farm desire is cut ~50%.
+	Team_Push_Bias_Start = 20 * 60,
+	-- When this many enemy heroes are dead (">3 died" → 4), farm is capped and push floors to ~0.99.
+	Wipe_Dead_Min = 4,
 }
 
 return Fretbots

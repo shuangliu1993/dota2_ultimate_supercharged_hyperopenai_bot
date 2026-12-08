@@ -328,8 +328,8 @@ function Push.GetPushDesireHelper(bot, lane)
 	elseif gameState.isMidGame then
 		maxPushDesire = 0.575
 	end
-	-- From ~20:00 (turbo earlier): raise the push ceiling so farm does not win by default.
-	if TeamPushBias.IsBiasTime() then
+	-- Fretbots only: from ~20:00 raise the push ceiling so farm does not win by default.
+	if TeamPushBias.IsEnabled() and TeamPushBias.IsBiasTime() then
 		maxPushDesire = math.max(maxPushDesire, 0.68)
 	end
 	if gameState.isLaningPhase and not isAssignedLane and Fu.IsCore(bot) then

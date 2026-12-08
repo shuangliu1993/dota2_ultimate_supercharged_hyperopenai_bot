@@ -151,8 +151,15 @@ if not Flags.isFretBotsInitialized then
 		FretBots:Initialize()
 	end
 	Flags.isFretBotsInitialized = true
+	-- Bot AI runs in another VM; mark an engine convar so farm/push bias only applies with Fretbots.
+	pcall(function()
+		require("bots.lib.systems.fretbots_active").MarkEnabled()
+	end)
 	print("[SHy-FRETTBOTS] enabled — difficulty vote opens in chat (type a number 0-10)")
 else
 	print("[SHy-FRETTBOTS] already enabled for this game")
+	pcall(function()
+		require("bots.lib.systems.fretbots_active").MarkEnabled()
+	end)
 	log("Fretbots mode has already been enabled for this game.")
 end

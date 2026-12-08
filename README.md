@@ -44,6 +44,8 @@ It is a **server** script. Local Host auto-injects it when **Enable Cheats** is 
 
 **Fallback:** press **F7** (`exec sohai_fretbots`) if the vote never appears. Cfg copies live in `install/cfg/` (synced into `<dota>/game/dota/cfg`). Default difficulty is **0** when nobody votes (`bots/customize/fretbots.lua`).
 
+With Fretbots on, `Aggressive_Team_Push` (same file) turns on mid/late team-push bias and wipe-follow. Without Fretbots loaded, default bot farm/push AI is unchanged.
+
 Settings that should survive upstream syncs belong in:
 
 ```text
@@ -61,7 +63,7 @@ That overlay wins over `bots/customize/` (see `bots/lib/systems/custom_loader.lu
 | Branding | Welcome / `!about` → **Ultimate Supercharged OpenHyperAI** |
 | Roles | Lobby **slot 1 defaults to mid** via `Customize.Slot_Roles` |
 | Fretbots | Vendored into `bots/`; cfg bootstrap auto-start + F7 fallback; default difficulty **0**, vote still enabled |
-| Push bias | From **20:00** prefer team push over split farm; on wipe (**≥4** enemy dead) hard push floor |
+| Push bias (Fretbots only) | With Fretbots on: from **20:00** prefer team push; wipe (**≥4** dead) hard push floor. Default AI unchanged. |
 | Meepo | Clone bodies no longer run full mode/item AI + offensive Poof storms (7.42 hang mitigation); Meepo is not banned by default here so you can test |
 | Tooling | `tools/sync-upstream.ps1`, `tools/verify-local-dev.ps1` |
 
