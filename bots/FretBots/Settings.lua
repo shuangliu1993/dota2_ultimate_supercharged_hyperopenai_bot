@@ -195,7 +195,8 @@ function Settings:LocaleSelectTimer()
 		Utilities:Print(I, MSG_GOOD)
 		w = true
 	end
-	if v or u >= 6 then
+	-- Short window so the difficulty vote appears quickly (was 6s and easy to miss in draft).
+	if v or u >= 2 then
 		v = v or "default"
 		Utilities:Print("Language/locale selected: " .. v, MSG_GOOD)
 		Timers:RemoveTimer(s)
@@ -906,6 +907,20 @@ end
 function Settings:InitializationTimer()
 	Debug:Print("Begining Settings Initialization.")
 	Settings:RegisterChatEvent()
+	-- F7 / late script_reload often lands in strategy/pre-game/in-progress.
+	-- Default voteEndState is PRE_GAME, which would close the vote immediately once past it.
+	local state = GameRules:State_Get()
+	if state >= DOTA_GAMERULES_STATE_PRE_GAME then
+		Settings.voteEndState = DOTA_GAMERULES_STATE_GAME_IN_PROGRESS
+		Settings.voteEndTime = 45
+		print("[SHy-FRETTBOTS] late enable — difficulty vote stays open ~45s into the match")
+	end
+	Utilities:Print(
+		"[SHy] Difficulty vote starting — chat a number 0-10 (default "
+			.. tostring(d)
+			.. ").",
+		MSG_GOOD
+	)
 	Timers:CreateTimer(s, { endTime = 1, callback = Settings["LocaleSelectTimer"] })
 end
 function Settings:PostGameTimer()

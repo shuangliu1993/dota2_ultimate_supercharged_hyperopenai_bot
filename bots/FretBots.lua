@@ -1,6 +1,9 @@
 -- Server script entry for Fretbots. The bot AI does not load this. Start it with: script_reload_code bots/FretBots.
+-- Always print (not log): log() is silent until Debug sets IsDebug, so a failed load was invisible.
+print("[SHy-FRETTBOTS] FretBots.lua loading...")
 require("bots/lib/systems/log")
 if not GameRules or GameRules:State_Get() < DOTA_GAMERULES_STATE_HERO_SELECTION then
+	print("[SHy-FRETTBOTS] too early — wait until Hero Selection, then: script_reload_code bots/FretBots")
 	log("Start a lobby game and try to enable Fretbots after entering the Hero Selection phase.")
 	return
 end
@@ -10,6 +13,7 @@ if GetScriptDirectory == nil then
 	end
 end
 local a = require("bots.lib.systems.version")
+print("[SHy-FRETTBOTS] Starting Fretbots mode: " .. tostring(a.number))
 log("Ultimate Supercharged OpenHyperAI. Starting Fretbots mode: %s", a.number)
 require("bots.FretBots.Debug")
 require("bots.FretBots.Flags")
@@ -128,6 +132,7 @@ end
 if not Flags.isFretBotsInitialized then
 	local v = require("bots.lib.data.team_names")
 	if v.maxTeamSize ~= 12 then
+		print("[SHy-FRETTBOTS] abort: team_names.maxTeamSize=" .. tostring(v.maxTeamSize) .. " (need 12)")
 		return
 	end
 	local build = require("bots.customize.version")
@@ -140,7 +145,14 @@ if not Flags.isFretBotsInitialized then
 		MATCH_READY
 	)
 	Utilities:RegsiterGameStateListener(FretBots, "Initialize", DOTA_GAMERULES_STATE_PRE_GAME)
+	-- If already past hero select when reloaded, initialize immediately so the vote still opens.
+	local state = GameRules:State_Get()
+	if state >= DOTA_GAMERULES_STATE_PRE_GAME then
+		FretBots:Initialize()
+	end
 	Flags.isFretBotsInitialized = true
+	print("[SHy-FRETTBOTS] enabled — difficulty vote opens in chat (type a number 0-10)")
 else
+	print("[SHy-FRETTBOTS] already enabled for this game")
 	log("Fretbots mode has already been enabled for this game.")
 end

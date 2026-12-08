@@ -1026,11 +1026,54 @@ local function initPickTimes()
 	pickState.initialized = true
 end
 -- Auto-start Fretbots once hero selection is live. Requires lobby "Enable Cheats".
--- Valve only allows script_reload_code with cheats; this avoids typing the console line.
-local function tryAutoStartFretbots()
-	if _G.__SOHAI_FretbotsReloadRequested then
+-- Bot VM almost never can script_reload server code even when SendToConsole "succeeds".
+-- Treat auto-reload as best-effort; always tell the host to press F7 so the vote appears.
+local function fireFretbotsReload()
+	local cmds = {
+		"sv_cheats 1",
+		"script_reload_code bots/FretBots",
+		"script_reload_code bots/fretbots",
+	}
+	local sent = false
+	if type(SendToServerConsole) == "function" then
+		sent = true
+		for i = 1, #cmds do
+			local ok = pcall(SendToServerConsole, cmds[i])
+			sent = sent and ok
+		end
+	end
+	if (not sent) and type(SendToConsole) == "function" then
+		sent = pcall(SendToConsole, "sv_cheats 1; script_reload_code bots/FretBots")
+	end
+	return sent
+end
+local function chatFretbotsF7Reminder()
+	if _G.__SOHAI_FretbotsChatReminded then
 		return
 	end
+	-- Wait a few seconds so draft UI is up; only the Radiant hero_selection should spam all-chat once.
+	if GetTeam() ~= TEAM_RADIANT or GameTime() < 4 then
+		return
+	end
+	local reminded = false
+	for slot = 1, 5 do
+		local member = GetTeamMember(slot)
+		if member ~= nil and member:IsBot() and type(member.ActionImmediate_Chat) == "function" then
+			pcall(
+				member.ActionImmediate_Chat,
+				member,
+				"[SHy] Difficulty vote: Enable Cheats, then press F7. Chat a number 0-10 (default 0).",
+				true
+			)
+			reminded = true
+			break
+		end
+	end
+	if reminded then
+		_G.__SOHAI_FretbotsChatReminded = true
+	end
+end
+local function tryAutoStartFretbots()
 	local gameState = GetGameState()
 	if
 		gameState ~= GAME_STATE_HERO_SELECTION
@@ -1039,22 +1082,20 @@ local function tryAutoStartFretbots()
 	then
 		return
 	end
-	_G.__SOHAI_FretbotsReloadRequested = true
-	local command = "sv_cheats 1; script_reload_code bots/FretBots"
-	local sent = false
-	if type(SendToServerConsole) == "function" then
-		sent = pcall(SendToServerConsole, "sv_cheats 1")
-			and pcall(SendToServerConsole, "script_reload_code bots/FretBots")
+	chatFretbotsF7Reminder()
+	local now = GameTime()
+	_G.__SOHAI_FretbotsNextTryAt = _G.__SOHAI_FretbotsNextTryAt or 0
+	_G.__SOHAI_FretbotsTryCount = _G.__SOHAI_FretbotsTryCount or 0
+	if now < _G.__SOHAI_FretbotsNextTryAt or _G.__SOHAI_FretbotsTryCount >= 30 then
+		return
 	end
-	if not sent and type(SendToConsole) == "function" then
-		sent = pcall(SendToConsole, command)
-	end
-	if sent then
-		pcall(print, "[SHy-FRETTBOTS] auto-reload requested (Enable Cheats required)")
-	else
+	_G.__SOHAI_FretbotsNextTryAt = now + 3
+	_G.__SOHAI_FretbotsTryCount = _G.__SOHAI_FretbotsTryCount + 1
+	fireFretbotsReload()
+	if _G.__SOHAI_FretbotsTryCount == 1 or _G.__SOHAI_FretbotsTryCount % 5 == 0 then
 		pcall(
 			print,
-			"[SHy-FRETTBOTS] auto-reload unavailable; press F7 or exec sohai_fretbots (Enable Cheats required)"
+			"[SHy-FRETTBOTS] Enable Cheats, then press F7 (exec sohai_fretbots). Console should show '[SHy-FRETTBOTS] enabled' and a difficulty vote in chat."
 		)
 	end
 end

@@ -35,9 +35,14 @@ If names look like Valve defaults, Local Dev is not loading this folder.
 
 Fretbots is **vendored in this repo** under `bots/FretBots/` (not a separate branch).
 
-- After hero selection starts, the script **auto-requests** `script_reload_code bots/FretBots` (lobby must have **Enable Cheats**).
-- Backup: press **F7** (`exec sohai_fretbots`) if auto-reload did not fire.
-- Difficulty **vote** is on; **default difficulty is 0** when nobody votes (`bots/customize/fretbots.lua`).
+The difficulty vote is a **server** script. Bot AI cannot reliably start it, so:
+
+1. Lobby **Enable Cheats** must be on.
+2. After hero selection starts, press **F7** once (`exec sohai_fretbots` → `script_reload_code bots/FretBots`).
+3. Chat should show a language line, then **Difficulty voting is now open** — type `0`–`10`.
+4. Console should print `[SHy-FRETTBOTS] enabled`. If you never see that, Fretbots did not load and there is no vote.
+
+`autoexec.cfg` binds F7; cfg copy: `install/cfg/sohai_fretbots.cfg`. Default difficulty is **0** when nobody votes (`bots/customize/fretbots.lua`).
 
 Settings that should survive upstream syncs belong in:
 
