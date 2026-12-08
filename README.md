@@ -46,6 +46,13 @@ It is a **server** script. Local Host auto-injects it when **Enable Cheats** is 
 
 With Fretbots on, `Aggressive_Team_Push` (same file) turns on mid/late team-push bias and wipe-follow. Without Fretbots loaded, default bot farm/push AI is unchanged.
 
+### Human push / defend orders
+
+- Ping an **enemy tower or barracks** once: bots treat it as **force-near** push at desire **0.97** (beats farm).
+- `!push top|mid|bot` — force-near push that lane; add `all` for the whole team (`!push mid all`).
+- `!def top|mid|bot` — defend that lane (same force tiers).
+- Double/triple ping still escalates ask → force-near → force-all for other order kinds.
+
 Settings that should survive upstream syncs belong in:
 
 ```text
@@ -86,10 +93,13 @@ Repo defaults live in `bots/customize/` and are the fallback if the overlay is m
 ### Useful Customize knobs
 
 - `Customize.Slot_Roles` — lobby slot → role (`{ 2, 1, 3, 4, 5 }` = first slot mid)
+- `Customize.Show_Team_Names` — DL S30 `Team.player` tags on bot names (default on)
+- `Customize.Radiant_Team_Name` / `Dire_Team_Name` — force a tag; empty = random DL S30 team
 - `Customize.Ban` — includes `npc_dota_hero_meepo` until the hang is fixed
 - `Customize.Radiant_Heros` / `Dire_Heros` / `Debug_Ally_Heros` / `Debug_Enemy_Heros`
 - `Customize.MatchTrace` — console decision logging
 - `Customize.Fretbots.Aggressive_Team_Push` — Fretbots-only mid/late push bias (requires Fretbots loaded)
+- `Customize.Fretbots.Team_Push_Bias_Start` / `Wipe_Dead_Min` — when that bias starts / wipe threshold
 
 ---
 
@@ -101,6 +111,8 @@ Repo defaults live in `bots/customize/` and are the fallback if the overlay is m
 | `!Xpos Y` | Swap positions X and Y; before the horn |
 | `!pick HERO` | Force a bot pick |
 | `!ban HERO` | Ban a hero from bot picks during draft |
+| `!push top\|mid\|bot [all]` | Force push that lane (`all` = whole team) |
+| `!def top\|mid\|bot [all]` | Force defend that lane |
 | `!sp XX` | Bot language: `en`, `ru`, `ja`, `zh`, `id` |
 | `!about` | Script name + version |
 
