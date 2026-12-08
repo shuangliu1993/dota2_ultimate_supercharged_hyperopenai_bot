@@ -14,6 +14,7 @@ local CustomizeGeneral = require(GetScriptDirectory() .. "/customize/general")
 local FarmDefend = require(GetScriptDirectory() .. "/lib/systems/farm_defend")
 local MatchTrace = require(GetScriptDirectory() .. "/lib/systems/match_trace")
 local FarmRules = require(GetScriptDirectory() .. "/lib/systems/farm_rules")
+local TeamPushBias = require(GetScriptDirectory() .. "/lib/systems/team_push_bias")
 -- Human orders (#222): a camp the human pinged (bots/lib/systems/human_orders.lua).
 local HumanOrders = require(GetScriptDirectory() .. "/lib/systems/human_orders")
 local bot = GetBot()
@@ -1179,13 +1180,34 @@ function GetDesire()
 	elseif pushFrequency >= 2 then
 		desire = desire * 0.65
 	end
+	local aliveAlly = Fu.GetNumOfAliveHeroes(false)
+	local aliveEnemy = Fu.GetNumOfAliveHeroes(true)
+	-- Mid/late (~20:00+) and wipe (>3 enemy dead): prefer team push over split farm.
+	local farmBeforeBias = desire
+	local wipeNow = TeamPushBias.IsWipe(nil, aliveEnemy)
+	desire = TeamPushBias.ScaleFarmDesire(desire, aliveEnemy)
+	if desire < farmBeforeBias - 0.05 and DotaTime() >= (bot._teamPushBiasFarmLogAt or -999) then
+		bot._teamPushBiasFarmLogAt = DotaTime() + 8
+		FarmLog(
+			"[SHy-FARM] t=%.0f %s team-push-bias farm=%.2f->%.2f alive=%d/%d wipe=%s biasTime=%s",
+			DotaTime(),
+			ShortName(bot),
+			farmBeforeBias,
+			desire,
+			aliveAlly,
+			aliveEnemy,
+			tostring(wipeNow),
+			tostring(TeamPushBias.IsBiasTime())
+		)
+	end
 	-- Do not lock farm when the team should push or defend.
 	local shouldGroup = maxDefendDesire > 0.4
 		or maxPushDesire > 0.35
+		or TeamPushBias.ShouldPreferGroup(aliveAlly, aliveEnemy)
 		or (
 			Fu.IsLateGame()
-			and Fu.GetNumOfAliveHeroes(false) >= 3
-			and Fu.GetNumOfAliveHeroes(false) >= Fu.GetNumOfAliveHeroes(true)
+			and aliveAlly >= 3
+			and aliveAlly >= aliveEnemy
 		)
 	if desire > 0.15 and not shouldGroup then
 		bot._farmCommitUntil = DotaTime() + 3.0

@@ -150,6 +150,12 @@ Customize.Dire_Team_Name = ""
 -- 1 is default, bot may choose to farm more in game. 2 is balanced for push vs farm. 3 is almost no farm, all push.
 Customize.Push_Frequency = 1
 
+-- Mid/late team push vs split farm (bots/lib/systems/team_push_bias.lua).
+-- From this DotaTime (seconds; turbo default 12:00 if unset), farm desire is cut ~50% so grouped push wins more.
+Customize.Team_Push_Bias_Start = 20 * 60
+-- When this many enemy heroes are dead (">3 died" → 4), farm is capped hard and push floors to ~0.99.
+Customize.Wipe_Dead_Min = 4
+
 -- Lobby slot → role (1=carry, 2=mid, 3=offlane, 4=soft support, 5=hard support).
 -- Must be a permutation of 1..5. Default puts the first slot on mid.
 -- Radiant_Heros / Dire_Heros / Debug_* lists still follow lobby slot order (top = slot 1).

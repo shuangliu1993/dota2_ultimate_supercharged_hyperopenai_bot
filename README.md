@@ -61,6 +61,7 @@ That overlay wins over `bots/customize/` (see `bots/lib/systems/custom_loader.lu
 | Branding | Welcome / `!about` → **Ultimate Supercharged OpenHyperAI** |
 | Roles | Lobby **slot 1 defaults to mid** via `Customize.Slot_Roles` |
 | Fretbots | Vendored into `bots/`; cfg bootstrap auto-start + F7 fallback; default difficulty **0**, vote still enabled |
+| Push bias | From **20:00** prefer team push over split farm; on wipe (**≥4** enemy dead) hard push floor |
 | Meepo | Clone bodies no longer run full mode/item AI + offensive Poof storms (7.42 hang mitigation); Meepo is not banned by default here so you can test |
 | Tooling | `tools/sync-upstream.ps1`, `tools/verify-local-dev.ps1` |
 

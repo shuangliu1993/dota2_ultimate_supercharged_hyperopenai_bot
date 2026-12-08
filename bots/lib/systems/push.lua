@@ -46,6 +46,7 @@ local radiantFountainTpPoint = Utils.RadiantFountainTpPoint
 local direFountainTpPoint = Utils.DireFountainTpPoint
 local Cache = require(GetScriptDirectory() .. "/lib/systems/cache")
 local KillWindow = require(GetScriptDirectory() .. "/lib/systems/kill_window")
+local TeamPushBias = require(GetScriptDirectory() .. "/lib/systems/team_push_bias")
 local HumanOrders = require(GetScriptDirectory() .. "/lib/systems/human_orders")
 -- Our base is being hit. A fresh kill must not pull the team away from it, since
 -- defend desire tops out at 0.6 and the kill floor is 0.91 or 0.99.
@@ -326,6 +327,10 @@ function Push.GetPushDesireHelper(bot, lane)
 		maxPushDesire = 0.65
 	elseif gameState.isMidGame then
 		maxPushDesire = 0.575
+	end
+	-- From ~20:00 (turbo earlier): raise the push ceiling so farm does not win by default.
+	if TeamPushBias.IsBiasTime() then
+		maxPushDesire = math.max(maxPushDesire, 0.68)
 	end
 	if gameState.isLaningPhase and not isAssignedLane and Fu.IsCore(bot) then
 		return BotModeDesire.None
@@ -644,16 +649,17 @@ function Push.GetPushDesireHelper(bot, lane)
 	if enemyHeroesOnHighGround >= 2 and DotaTime() - recentDefendTime < 10 then
 		return BotModeDesire.None
 	end
+	local wipeOpen = TeamPushBias.IsWipe(killWindow, gameState.aliveEnemyCount)
 	if enemyAncient and Push.GetLaneBuildingTier(lane) >= 2 then
 		local distanceToEnemyAncient = GetUnitToUnitDistance(bot, enemyAncient)
 		if
 			distanceToEnemyAncient < 6000
 			and #alliesNearBot + 1 < aliveEnemyCount
 			and hpRatio < 0.65
-			and not (killPush and #alliesNearBot >= 2 and #enemiesNearBot < #alliesNearBot)
+			and not (killPush and (wipeOpen or #alliesNearBot >= 2) and #enemiesNearBot < math.max(1, #alliesNearBot))
 		then
 			return BotModeDesire.None
-		elseif distanceToEnemyAncient < 6000 and #alliesNearBot < aliveEnemyCount then
+		elseif distanceToEnemyAncient < 6000 and #alliesNearBot < aliveEnemyCount and not wipeOpen then
 			maxPushDesire = math.min(maxPushDesire, 0.4)
 		end
 	end
@@ -745,17 +751,23 @@ function Push.GetPushDesireHelper(bot, lane)
 		end
 	end
 	-- A fresh kill lifts the high-ground caps. Buyback already returned none above.
+	local wipePush = TeamPushBias.IsWipe(killWindow, gameState.aliveEnemyCount)
+		and killPush
+		and not groupHurt
+		and Fu.GetHP(bot) >= 0.25
+		and (teamPushLane == nil or teamPushLane == lane)
 	if
 		killPush
 		and not groupHurt
-		and #alliesNearBot >= 2
-		and #enemiesNearBot < #alliesNearBot
+		and (wipePush or #alliesNearBot >= 2)
+		and (wipePush or #enemiesNearBot < #alliesNearBot)
 		and (teamPushLane == nil or teamPushLane == lane)
 	then
 		-- One death beats farm (VERYHIGH ~0.9) and loses to a close outpost (0.95).
 		-- Two deaths beat the outpost channel itself (0.98 on the point).
+		-- Wipe (>3 dead): floor 0.99 even if this bot is still walking alone to the lane.
 		local floor = 0.91
-		if killWindow.fresh >= 2 and Fu.GetHP(bot) >= 0.4 then
+		if wipePush or (killWindow.fresh >= 2 and Fu.GetHP(bot) >= 0.4) then
 			floor = 0.99
 		end
 		if pushDesire < floor then
@@ -771,6 +783,20 @@ function Push.GetPushDesireHelper(bot, lane)
 			)
 			pushDesire = floor
 		end
+		if wipePush then
+			bot._groupPushJoin = { at = DotaTime(), desire = pushDesire, why = "wipe" }
+			bot._teamPushBiasWipeAt = DotaTime()
+		end
+	elseif TeamPushBias.IsBiasTime() then
+		pushDesire = TeamPushBias.RaisePushDesire(
+			pushDesire,
+			bot,
+			lane,
+			killWindow,
+			gameState.aliveAllyCount,
+			gameState.aliveEnemyCount,
+			#alliesNearBot
+		)
 	end
 	return pushDesire
 end
