@@ -1,4 +1,5 @@
 -- Bot name lists. defaultPostfix is the SHy tag on bot names (Supercharged OpenHyperAI).
+-- Pro team pool: DreamLeague Season 30 participants (Dec 2026, 24 teams). Rosters from Dot Esports / ESL.
 if GetScriptDirectory == nil then
 	GetScriptDirectory = function()
 		return "bots"
@@ -9,34 +10,33 @@ local CustomLoader = require(GetScriptDirectory() .. "/lib/systems/custom_loader
 local TeamNames = {}
 TeamNames.defaultPostfix = "SHy"
 TeamNames.maxTeamSize = 12
+-- Even indices → Radiant, odd → Dire (see buildTeamNames). Keep count even before the ADD filler.
 local teamList = {
-	{ name = "XG", players = { "Ame", "Xm", "Xxs", "XinQ", "xNova" } },
-	{ name = "PARI", players = { "Satanic", "No[o]ne-", "DM", "9Class", "Dukalis" } },
-	{ name = "FLCN", players = { "ATF", "Malr1ne", "skiter", "Sneyking", "Cr1t-" } },
-	{ name = "LQD", players = { "miCKe", "Nisha", "zai", "Boxi", "Insania" } },
-	{ name = "GG", players = { "dyrachyo", "Quinn", "Ace", "tOfu", "Seleri" } },
-	{ name = "TUND", players = { "Skiter", "Nine", "33", "Sneyking", "Aui_2000" } },
-	{ name = "EG", players = { "Pakazs", "Chris Luck", "Wisper", "Matthew", "Panda" } },
-	{ name = "LGD", players = { "shiro", "NTS", "niu", "planet", "y`" } },
-	{ name = "SR", players = { "Arteezy", "Abed", "SaberL", "Cr1t-", "Fly" } },
-	{ name = "TLN", players = { "23savage", "Mikoto", "Jabz", "Q", "Oli" } },
-	{ name = "BC", players = { "K1", "C.Luck", "Wisper", "Stinger", "Scofield" } },
-	{ name = "TS", players = { "Yatoro", "Larl", "Collapse", "Mira", "Miposhka" } },
-	{ name = "TSM", players = { "Timado", "Bryle", "Kasane", "Ari", "Whitemon" } },
-	{ name = "BB", players = { "Nightfall", "gpk", "Pure", "Save-", "TTT" } },
-	{ name = "EXE", players = { "Palos", "Bob", "Tino", "Shanks", "Carlo" } },
-	{ name = "QUEST", players = { "TA2000", "No!ob", "Tobi", "OmaR", "kaori" } },
-	{ name = "NOUNS", players = { "Gunnar", "Costabile", "Moo", "ZFreek", "Husky" } },
-	{ name = "BLEED", players = { "JaCkky", "Kordan", "ice3", "DJ", "DuBu" } },
-	{ name = "AST", players = { "Monet", "Xxs", "Ori", "BoBoKa", "LaNm" } },
-	{ name = "IG", players = { "flyfly", "Emo", "JT-", "Kaka", "Oli" } },
-	{ name = "AR", players = { "Eurus", "Somnus", "Yang", "Fy", "xNova" } },
-	{ name = "BLK", players = { "Raven", "Karl", "Kuku", "TIMS", "Eyyou" } },
-	{ name = "9P", players = { "RAMZES", "kiyotaka", "MieRo", "Antares", "Solo" } },
-	{ name = "SMG", players = { "MidOne", "Moon", "Masaros", "Ahfu", "RPotato" } },
-	{ name = "KEYD", players = { "4dr", "Tavo", "hFn", "KJ", "mini" } },
-	{ name = "TG", players = { "watson", "Quinn", "Ace", "tOfu", "Malady" } },
-	{ name = "TA", players = { "shiro", "NothingToSay", "Bach", "planet", "y`" } },
+	{ name = "1w", players = { "Pure", "bzm", "33", "Ari", "Whitemon" } },
+	{ name = "Aurora", players = { "skiter", "Mikoto", "Ws", "Mira", "kaori" } },
+	{ name = "DOK", players = { "Kiritych~", "kiyotaka", "MieRo", "Save-", "Kataomi" } },
+	{ name = "GL", players = { "Yuma", "RCY", "Fayde", "Bignum", "Speeed" } },
+	{ name = "LEGION", players = { "Darklord^", "Copy", "Malik", "Zayac", "Xakoda" } },
+	{ name = "LGD", players = { "Wits", "SumaiL", "Davai", "Thiolicor", "Sneyking" } },
+	{ name = "NAVI", players = { "gotthejuice", "Niku", "pma", "daze", "Riddys" } },
+	{ name = "PARI", players = { "Satanic", "No[o]ne-", "Noticed", "9Class", "Dukalis" } },
+	{ name = "Liquid", players = { "m1CKe", "Malr1ne", "Wisper", "Boxi", "tOfu" } },
+	{ name = "Nemesis", players = { "JaCkky", "Ken", "Jabz", "Jhocam", "NARMAN" } },
+	{ name = "Spirit", players = { "Yatoro", "Larl", "Batyuk", "not me", "rue" } },
+	{ name = "Tide", players = { "shiro", "NothingToSay", "Yang", "Pyw", "y`" } },
+	{ name = "Yandex", players = { "watson", "CHIRA_JUNIOR", "ATF", "Saksa", "Malady" } },
+	{ name = "XG", players = { "Ame", "Xm", "zeal", "XinQ", "BoBoKa" } },
+	{ name = "OG", players = { "Natsumi", "Topson", "SSS", "OneJey", "skem" } },
+	{ name = "Lynx", players = { "v1olent`", "mellojul", "htiviy_vladik", "QBFY", "kreker" } },
+	{ name = "YeS", players = { "rincy", "Rain", "mangekyou", "mrls", "aik" } },
+	{ name = "RES", players = { "YSR-04E", "Echozz", "niu", "TK", "zzq" } },
+	{ name = "RISE", players = { "Ghost", "MidOne", "womy", "TIMS", "xNova" } },
+	{ name = "PT", players = { "Parker", "SLATEM$", "Frank", "Asao", "MoOz" } },
+	{ name = "CH", players = { "WoE", "Ainkrad", "bb3px", "sematary", "Htrd" } },
+	{ name = "IC", players = { "yowaai", "Ethereal", "Norma", "Fernans", "Hyuga" } },
+	{ name = "Frog", players = { "Jikroy", "Stojkov", "SaberLight", "xsvampire", "GH" } },
+	{ name = "HULI", players = { "TA2000", "Mirage`", "elmo", "queezy", "Rein" } },
+	-- Filler names when more than 5 bot slots need labels (maxTeamSize).
 	{
 		name = "ADD",
 		players = {
@@ -70,53 +70,6 @@ local teamList = {
 		},
 	},
 }
-local chineseTeamList = {
-	{
-		name = "阴司",
-		players = { "钟馗", "阎罗", "孟婆", "判官", "黑无常", "白无常", "牛头", "马面" },
-	},
-	{ name = "天宫", players = { "哪吒", "杨戬", "雷震", "李靖", "巨灵", "托塔", "哮天", "哪父" } },
-	{
-		name = "妖魔",
-		players = { "饕餮", "穷奇", "梼杌", "混沌", "九婴", "无支祁", "相柳", "猰貐" },
-	},
-	{ name = "水神", players = { "河伯", "海若", "风伯", "雨师", "水德", "洛神", "共工", "玄冥" } },
-	{ name = "火雷", players = { "祝融", "火神", "雷公", "电母", "赤焰", "炎帝", "火德", "金乌" } },
-	{ name = "英魂", players = { "刑天", "后羿", "夸父", "精卫", "黄帝", "炎帝", "神农", "蚩尤" } },
-	{ name = "灵兽", players = { "青龙", "白虎", "朱雀", "玄武", "腾蛇" } },
-	{ name = "封神", players = { "姜子牙", "哪吒", "杨戬", "雷震子", "托塔天王" } },
-	{ name = "天罡", players = { "天勇", "天雄", "天猛", "天伤", "天英" } },
-	{ name = "地煞", players = { "地勇", "地煞", "地俊", "地雄", "地恶" } },
-	{ name = "山海", players = { "夸父", "共工", "精卫", "女娲", "伏羲" } },
-	{ name = "异兽", players = { "饕餮", "烛龙", "穷奇", "梼杌", "狻猊" } },
-	{ name = "天象", players = { "雷公", "电母", "风伯", "雨师", "云华" } },
-	{
-		name = "上古",
-		players = {
-			"蚩尤",
-			"黄帝",
-			"炎帝",
-			"盘古",
-			"女娲",
-			"伏羲",
-			"神农",
-			"祝融",
-			"共工",
-			"刑天",
-			"夸父",
-			"后羿",
-			"嫦娥",
-			"西王母",
-			"东皇太一",
-			"玄冥",
-			"羲和",
-			"强良",
-			"句芒",
-			"应龙",
-		},
-	},
-}
-teamList = RandomInt(1, 2) >= 2 and chineseTeamList or teamList
 local function buildTeamNames(customNames, customTeamName)
 	local names = {}
 	local customPlayerNames = {}

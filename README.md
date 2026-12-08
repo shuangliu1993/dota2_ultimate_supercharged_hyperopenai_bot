@@ -61,6 +61,7 @@ That overlay wins over `bots/customize/` (see `bots/lib/systems/custom_loader.lu
 | Area | Change |
 |---|---|
 | Branding | Welcome / `!about` → **Ultimate Supercharged OpenHyperAI** |
+| Bot names | Random **DreamLeague Season 30** team tags + rosters (`Show_Team_Names`); suffix `.SHy` |
 | Roles | Lobby **slot 1 defaults to mid** via `Customize.Slot_Roles` |
 | Fretbots | Vendored into `bots/`; cfg bootstrap auto-start + F7 fallback; default difficulty **0**, vote still enabled |
 | Push bias (Fretbots only) | With Fretbots on: from **20:00** prefer team push; wipe (**≥4** dead) hard push floor. Default AI unchanged. |

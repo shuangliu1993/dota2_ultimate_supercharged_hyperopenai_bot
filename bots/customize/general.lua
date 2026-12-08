@@ -137,11 +137,12 @@ Customize.Dire_Names = {
 	"Random",
 }
 
--- Set to true to show team name tags in bot names (e.g. "LQD.miCKe.SHy"), or false to hide them (e.g. "miCKe.SHy").
-Customize.Show_Team_Names = false
+-- Set to true to show team name tags in bot names (e.g. "Liquid.m1CKe.SHy"), or false to hide them (e.g. "m1CKe.SHy").
+-- Random tags come from DreamLeague Season 30 participants (bots/lib/data/team_names.lua).
+Customize.Show_Team_Names = true
 
--- Set custom team name tags for each side. Leave as '' to use a random pro team name.
--- Examples: "TEAM1", "OG", "NAVI", etc.
+-- Set custom team name tags for each side. Leave as '' to use a random DL S30 team.
+-- Examples: "Liquid", "Spirit", "PARI", "Yandex".
 Customize.Radiant_Team_Name = ""
 Customize.Dire_Team_Name = ""
 
