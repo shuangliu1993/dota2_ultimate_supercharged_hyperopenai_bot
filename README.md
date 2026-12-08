@@ -64,7 +64,7 @@ That overlay wins over `bots/customize/` (see `bots/lib/systems/custom_loader.lu
 | Roles | Lobby **slot 1 defaults to mid** via `Customize.Slot_Roles` |
 | Fretbots | Vendored into `bots/`; cfg bootstrap auto-start + F7 fallback; default difficulty **0**, vote still enabled |
 | Push bias (Fretbots only) | With Fretbots on: from **20:00** prefer team push; wipe (**≥4** dead) hard push floor. Default AI unchanged. |
-| Meepo | Clone bodies no longer run full mode/item AI + offensive Poof storms (7.42 hang mitigation); Meepo is not banned by default here so you can test |
+| Meepo | **Banned** in `Customize.Ban` for now (7.42 mid/late hang, often around Aegis fights). Forced lineup picks still work for testing. |
 | Tooling | `tools/sync-upstream.ps1`, `tools/verify-local-dev.ps1` |
 
 ---
@@ -75,8 +75,8 @@ Edit durable settings under `vscripts/game/customize/` when possible:
 
 | File | Purpose |
 |---|---|
-| `general.lua` | Bans, forced picks, language, `Slot_Roles`, MatchTrace, etc. |
-| `fretbots.lua` | Default difficulty, ally scale, vote, sounds |
+| `general.lua` | Bans (Meepo), forced picks, language, `Slot_Roles`, MatchTrace, etc. |
+| `fretbots.lua` | Difficulty, ally scale, vote, sounds, `Aggressive_Team_Push` / wipe bias |
 | `hero/*.lua` | Per-hero overrides |
 
 Repo defaults live in `bots/customize/` and are the fallback if the overlay is missing.
@@ -84,8 +84,10 @@ Repo defaults live in `bots/customize/` and are the fallback if the overlay is m
 ### Useful Customize knobs
 
 - `Customize.Slot_Roles` — lobby slot → role (`{ 2, 1, 3, 4, 5 }` = first slot mid)
-- `Customize.Ban` / `Radiant_Heros` / `Dire_Heros` / `Debug_Ally_Heros` / `Debug_Enemy_Heros`
+- `Customize.Ban` — includes `npc_dota_hero_meepo` until the hang is fixed
+- `Customize.Radiant_Heros` / `Dire_Heros` / `Debug_Ally_Heros` / `Debug_Enemy_Heros`
 - `Customize.MatchTrace` — console decision logging
+- `Customize.Fretbots.Aggressive_Team_Push` — Fretbots-only mid/late push bias (requires Fretbots loaded)
 
 ---
 
