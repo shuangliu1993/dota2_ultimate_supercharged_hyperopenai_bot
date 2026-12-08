@@ -12965,6 +12965,14 @@ function ItemUsageThink()
 	end
 	MatchTrace.Tick(bot)
 	pcall(MuteCloneChat)
+	-- Meepo clones: skip the full item/mode think (7.42 hang with bot Meepo). Dig/escape/follow only.
+	if Fu.IsMeepoClone(bot) then
+		if BotBuild ~= nil and not Fu.IsNoAbilityIllution(bot) then
+			pcall(BotBuild.SkillsComplement)
+		end
+		_perfDone()
+		return
+	end
 	pcall(TrackCyclone)
 	-- Ability charges for every bot (the API has no ability-charge read); before any gate below.
 	pcall(ChargeTracker.Tick, bot)

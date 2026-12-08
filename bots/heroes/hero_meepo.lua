@@ -128,8 +128,62 @@ local isAttacking
 local isGoingOnSomeone
 local isRetreating
 local mpRatio
+-- Clones: no offensive Poof / Earthbind / regroup. Those paths call GetNearbyHeroes on every
+-- other Meepo from every body (N×N engine queries + Poof-into-Poof order storms) and are the
+-- bot-Meepo-only hang surface (7.42 Application Hang; human Meepo never freezes). Dig + fountain
+-- escape Poof + follow the prime are enough for a clone.
+local function SkillsComplementClone()
+	digAbility = SafeAbility(bot:GetAbilityByName("meepo_petrify"), "meepo_petrify", "meepo")
+	poofAbility = SafeAbility(bot:GetAbilityByName("meepo_poof"), "meepo_poof", "meepo")
+	hpRatio = Fu.GetHP(bot)
+	digDesire = X.ConsiderDig()
+	if digDesire > 0 then
+		bot:ActionQueue_UseAbility(digAbility)
+		return
+	end
+	if poofAbility:IsFullyCastable() and hpRatio < 0.45 and bot:WasRecentlyDamagedByAnyHero(2.0) then
+		local fountainMeepo = nil
+		for _, meepo in pairs(Fu.GetMeepos()) do
+			if meepo ~= bot and Fu.IsValidHero(meepo) and meepo:DistanceFromFountain() < 800 then
+				fountainMeepo = meepo
+				break
+			end
+		end
+		if fountainMeepo ~= nil then
+			Fu.SetQueuePtToINT(bot, false)
+			bot:ActionQueue_UseAbilityOnEntity(poofAbility, fountainMeepo)
+			return
+		end
+	end
+	local prime = nil
+	for i = 1, 5 do
+		local member = GetTeamMember(i)
+		if
+			member ~= nil
+			and member:GetUnitName() == "npc_dota_hero_meepo"
+			and member:GetTeam() == bot:GetTeam()
+		then
+			prime = member
+			break
+		end
+	end
+	if prime ~= nil and Fu.IsValidHero(prime) then
+		local primeTarget = prime:GetAttackTarget()
+		if Fu.IsValid(primeTarget) and GetUnitToUnitDistance(bot, primeTarget) < 1600 then
+			bot:Action_AttackUnit(primeTarget, false)
+			return
+		end
+		if GetUnitToUnitDistance(bot, prime) > 900 then
+			bot:Action_MoveToLocation(prime:GetLocation())
+		end
+	end
+end
 function X.SkillsComplement()
 	if Fu.CanNotUseAbility(bot) then
+		return
+	end
+	if Fu.IsMeepoClone(bot) then
+		SkillsComplementClone()
 		return
 	end
 	local context = AbilityContext.Build(bot)

@@ -12,7 +12,7 @@ local strings = {
 	en = {
 		say_play_pos = "I play position ",
 		-- `!about` answer (#215); %s is the version, the same text as the welcome's (chat_rules.lua WelcomeVersion). No URL: chat links are not clickable.
-		say_about = "Supercharged OpenHyperAI, version %s. Feedback, bug reports and known limitations: see the bot script's Workshop page.",
+		say_about = "Ultimate Supercharged OpenHyperAI, version %s. Feedback, bug reports and known limitations: see the bot script's Workshop page.",
 		pos_select_closed = "Position selection closed.",
 		-- Start-of-game welcome in team chat, one bot per team (mode_laning_generic.lua SayWelcome). 30 seconds after
 		-- the position lines: how to switch language, the version, "Update: {date}", a pause, then the Workshop.
@@ -21,7 +21,7 @@ local strings = {
 		welcome = {
 			"To switch language, type:",
 			"!sp en/ru/ja/zh/id (English/Русский/日本語/中文/Bahasa)",
-			"Supercharged OpenHyperAI {version}",
+			"Ultimate Supercharged OpenHyperAI {version}",
 			"Update: {date}",
 			"For bot change log, feedback, and discussion",
 			"please visit the workshop page",
@@ -294,13 +294,13 @@ local strings = {
 	},
 	zh = {
 		say_play_pos = "我打位置 ",
-		say_about = "Supercharged OpenHyperAI，版本 %s。反馈、错误报告和已知限制：请查看脚本的创意工坊页面。",
+		say_about = "Ultimate Supercharged OpenHyperAI，版本 %s。反馈、错误报告和已知限制：请查看脚本的创意工坊页面。",
 		pos_select_closed = "位置选择已关闭",
 		-- Start-of-game welcome in team chat, one bot per team (mode_laning_generic.lua SayWelcome).
 		welcome = {
 			"切换语言请输入：",
 			"!sp en/ru/ja/zh/id (English/Русский/日本語/中文/Bahasa)",
-			"Supercharged OpenHyperAI {version}",
+			"Ultimate Supercharged OpenHyperAI {version}",
 			"更新：{date}",
 			"更新日志、反馈和讨论",
 			"请看创意工坊页面",
@@ -533,13 +533,13 @@ local strings = {
 	},
 	ru = {
 		say_play_pos = "Играю на позиции ",
-		say_about = "Supercharged OpenHyperAI, версия %s. Отзывы, сообщения об ошибках и известные ограничения: подробнее на странице мастерской скрипта.",
+		say_about = "Ultimate Supercharged OpenHyperAI, версия %s. Отзывы, сообщения об ошибках и известные ограничения: подробнее на странице мастерской скрипта.",
 		pos_select_closed = "Выбор позиции закрыт.",
 		-- Start-of-game welcome in team chat, one bot per team (mode_laning_generic.lua SayWelcome).
 		welcome = {
 			"Чтобы сменить язык, напишите:",
 			"!sp en/ru/ja/zh/id (English/Русский/日本語/中文/Bahasa)",
-			"Supercharged OpenHyperAI {version}",
+			"Ultimate Supercharged OpenHyperAI {version}",
 			"Обновление: {date}",
 			"Список изменений, отзывы и обсуждение",
 			"смотрите страницу в Мастерской",
@@ -829,13 +829,13 @@ local strings = {
 	},
 	ja = {
 		say_play_pos = "ポジション",
-		say_about = "Supercharged OpenHyperAI、バージョン %s。フィードバック、バグ報告、既知の制限については、スクリプトのワークショップページをご覧ください。",
+		say_about = "Ultimate Supercharged OpenHyperAI、バージョン %s。フィードバック、バグ報告、既知の制限については、スクリプトのワークショップページをご覧ください。",
 		pos_select_closed = "ポジション選択は終了しました。",
 		-- Start-of-game welcome in team chat, one bot per team (mode_laning_generic.lua SayWelcome).
 		welcome = {
 			"言語を変えるには：",
 			"!sp en/ru/ja/zh/id (English/Русский/日本語/中文/Bahasa)",
-			"Supercharged OpenHyperAI {version}",
+			"Ultimate Supercharged OpenHyperAI {version}",
 			"更新: {date}",
 			"変更履歴、フィードバック、議論は",
 			"ワークショップのページへ",
@@ -1113,12 +1113,12 @@ local strings = {
 	-- Indonesian. Fretbots vote lines are not here: they fall back to English. The plugin is not on this branch.
 	id = {
 		say_play_pos = "Saya main posisi ",
-		say_about = "Supercharged OpenHyperAI, versi %s. Masukan dan batasan yang diketahui: lihat halaman Workshop skrip bot.",
+		say_about = "Ultimate Supercharged OpenHyperAI, versi %s. Masukan dan batasan yang diketahui: lihat halaman Workshop skrip bot.",
 		pos_select_closed = "Pemilihan posisi ditutup.",
 		welcome = {
 			"Untuk ganti bahasa, ketik:",
 			"!sp en/ru/ja/zh/id (English/Русский/日本語/中文/Bahasa)",
-			"Supercharged OpenHyperAI {version}",
+			"Ultimate Supercharged OpenHyperAI {version}",
 			"Update: {date}",
 			"Untuk catatan perubahan, masukan, dan diskusi",
 			"silakan buka halaman Workshop",

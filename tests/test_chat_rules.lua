@@ -58,8 +58,8 @@ end)
 T.test("chat rules: the welcome line gets the version and the date", function()
 	local R = load()
 	T.eq(
-		R.FillWelcomeLine("Supercharged OpenHyperAI {version}", "v0.9", "27-Nov-2026"),
-		"Supercharged OpenHyperAI v0.9"
+		R.FillWelcomeLine("Ultimate Supercharged OpenHyperAI {version}", "v0.9", "27-Nov-2026"),
+		"Ultimate Supercharged OpenHyperAI v0.9"
 	)
 	T.eq(R.FillWelcomeLine("Update: {date}", "v0.9", "27-Nov-2026"), "Update: 27-Nov-2026")
 	T.eq(R.FillWelcomeLine("100% {other}", "v0.4", "d"), "100% {other}", "other text and placeholders stay")

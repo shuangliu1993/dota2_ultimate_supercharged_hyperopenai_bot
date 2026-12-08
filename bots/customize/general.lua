@@ -60,7 +60,7 @@ Customize.Ban = {
 	-- Patch 7.42: every game with a Meepo bot so far froze (the game stops responding, no script error); games
 	-- without him ran to the end. Banned until the cause is found (#139). A forced pick in Radiant_Heros /
 	-- Dire_Heros still plays him, for testing.
-	"npc_dota_hero_meepo",
+	-- "npc_dota_hero_meepo", -- unbanned for local Meepo hang fix test
 }
 
 --[[
@@ -150,7 +150,13 @@ Customize.Dire_Team_Name = ""
 -- 1 is default, bot may choose to farm more in game. 2 is balanced for push vs farm. 3 is almost no farm, all push.
 Customize.Push_Frequency = 1
 
--- Fretbots settings moved to the optional Fretbots plugin (branch plugin-fretbots, bots/customize/fretbots.lua).
+-- Lobby slot → role (1=carry, 2=mid, 3=offlane, 4=soft support, 5=hard support).
+-- Must be a permutation of 1..5. Default puts the first slot on mid.
+-- Radiant_Heros / Dire_Heros / Debug_* lists still follow lobby slot order (top = slot 1).
+Customize.Slot_Roles = { 2, 1, 3, 4, 5 }
+
+-- Fretbots settings: bots/customize/fretbots.lua (durable overlay: vscripts/game/customize/fretbots.lua).
+-- Local Dev auto-requests script_reload after hero selection when lobby Enable Cheats is on; backup bind: F7.
 
 -- Make bots think less, 0: fully think through every tick, 1 to 10: sample heavy item/ability
 -- rescans less often when already attacking a valid target (safe: ~every 3 frames * ThinkLess).

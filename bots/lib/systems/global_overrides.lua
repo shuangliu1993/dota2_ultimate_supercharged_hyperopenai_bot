@@ -121,7 +121,22 @@ local function getStackTrace(level)
 	return tostring(errorMessage or "<no trace>")
 end
 function ShouldSkipBotThink(bot)
-	return bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or bot:IsIllusion()
+	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or bot:IsIllusion() then
+		return true
+	end
+	-- Meepo clones are full bot script instances (IsIllusion() is false). Running every mode's
+	-- GetDesire on every body is implicated in 7.42 Application Hang freezes (only bot Meepo
+	-- freezes; human Meepo does not). Keep full mode AI on the prime Meepo only.
+	if bot:GetUnitName() == "npc_dota_hero_meepo" then
+		for i = 1, 5 do
+			local member = GetTeamMember(i)
+			if member ~= nil and bot == member then
+				return false
+			end
+		end
+		return true
+	end
+	return false
 end
 function HandleIdleBotState(bot)
 	local ok, result = pcall(function()

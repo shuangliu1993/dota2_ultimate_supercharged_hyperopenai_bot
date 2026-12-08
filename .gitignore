@@ -9,11 +9,8 @@
 # (written [Uu]til so the restructure check does not read it as an old path; git ignores no tracked file)
 /[Uu]til/
 /[Cc]ustomize/
-# Fretbots / Buff plugin files copied in by the plugin installer (branch plugin-fretbots)
-FretBots/
-FretBots.lua
-Buff/
-bots/customize/fretbots.lua
+# Upstream keeps Fretbots on plugin-fretbots; this fork vendors it under bots/ for Local Dev.
+# (Do not re-ignore FretBots.lua / FretBots/ / Buff/ / bots/customize/fretbots.lua.)
 # Build info for the game's version line (tools/build-info.js, run by the git hooks)
 bots/customize/build_info.lua
 # Local secrets for the tools (API tokens). Template: .env.example

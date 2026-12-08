@@ -128,6 +128,44 @@ positionHeroPools = {
 	[4] = buildPositionPool(heroPosWeights, 4),
 	[5] = buildPositionPool(heroPosWeights, 5),
 }
+local radiantRoleLanes = { [1] = LANE_BOT, [2] = LANE_MID, [3] = LANE_TOP, [4] = LANE_TOP, [5] = LANE_BOT }
+local direRoleLanes = { [1] = LANE_TOP, [2] = LANE_MID, [3] = LANE_BOT, [4] = LANE_BOT, [5] = LANE_TOP }
+-- Slot_Roles remaps lobby slot → role; pools/lanes must stay aligned with that role.
+local roleIndexedPools = {
+	[1] = positionHeroPools[1],
+	[2] = positionHeroPools[2],
+	[3] = positionHeroPools[3],
+	[4] = positionHeroPools[4],
+	[5] = positionHeroPools[5],
+}
+local function slotRolesFromCustomize()
+	local roles = { 1, 2, 3, 4, 5 }
+	if CustomLoader and type(CustomLoader.Slot_Roles) == "table" then
+		local seen = {}
+		local ok = true
+		for slot = 1, 5 do
+			local role = tonumber(CustomLoader.Slot_Roles[slot])
+			if role == nil or role < 1 or role > 5 or seen[role] then
+				ok = false
+				break
+			end
+			seen[role] = true
+			roles[slot] = role
+		end
+		if ok then
+			return roles
+		end
+		pcall(print, "[SHy-PICK] Slot_Roles invalid; using 1,2,3,4,5")
+	end
+	return roles
+end
+local slotRoles = slotRolesFromCustomize()
+for slot = 1, 5 do
+	local role = slotRoles[slot]
+	Role.RoleAssignment["TEAM_RADIANT"][slot] = role
+	Role.RoleAssignment["TEAM_DIRE"][slot] = role
+	positionHeroPools[slot] = roleIndexedPools[role]
+end
 slotHeroes = {
 	[1] = positionHeroPools[1][RandomInt(1, #positionHeroPools[1])],
 	[2] = positionHeroPools[2][RandomInt(1, #positionHeroPools[2])],
@@ -135,9 +173,22 @@ slotHeroes = {
 	[4] = positionHeroPools[4][RandomInt(1, #positionHeroPools[4])],
 	[5] = positionHeroPools[5][RandomInt(1, #positionHeroPools[5])],
 }
-local radiantDefaultLanes = { [1] = LANE_BOT, [2] = LANE_MID, [3] = LANE_TOP, [4] = LANE_TOP, [5] = LANE_BOT }
-local direDefaultLanes = { [1] = LANE_TOP, [2] = LANE_MID, [3] = LANE_BOT, [4] = LANE_BOT, [5] = LANE_TOP }
-laneAssignments = { TEAM_RADIANT = Utils.Deepcopy(radiantDefaultLanes), TEAM_DIRE = Utils.Deepcopy(direDefaultLanes) }
+laneAssignments = {
+	TEAM_RADIANT = {
+		[1] = radiantRoleLanes[slotRoles[1]],
+		[2] = radiantRoleLanes[slotRoles[2]],
+		[3] = radiantRoleLanes[slotRoles[3]],
+		[4] = radiantRoleLanes[slotRoles[4]],
+		[5] = radiantRoleLanes[slotRoles[5]],
+	},
+	TEAM_DIRE = {
+		[1] = direRoleLanes[slotRoles[1]],
+		[2] = direRoleLanes[slotRoles[2]],
+		[3] = direRoleLanes[slotRoles[3]],
+		[4] = direRoleLanes[slotRoles[4]],
+		[5] = direRoleLanes[slotRoles[5]],
+	},
+}
 local allMidLanes = { [1] = LANE_MID, [2] = LANE_MID, [3] = LANE_MID, [4] = LANE_MID, [5] = LANE_MID }
 local oneVsOneLanes = { [1] = LANE_MID, [2] = LANE_TOP, [3] = LANE_TOP, [4] = LANE_TOP, [5] = LANE_TOP }
 -- Resolve which Customize pick list applies to a team.
@@ -974,7 +1025,41 @@ local function initPickTimes()
 	end
 	pickState.initialized = true
 end
+-- Auto-start Fretbots once hero selection is live. Requires lobby "Enable Cheats".
+-- Valve only allows script_reload_code with cheats; this avoids typing the console line.
+local function tryAutoStartFretbots()
+	if _G.__SOHAI_FretbotsReloadRequested then
+		return
+	end
+	local gameState = GetGameState()
+	if
+		gameState ~= GAME_STATE_HERO_SELECTION
+		and gameState ~= GAME_STATE_STRATEGY_TIME
+		and gameState ~= GAME_STATE_PRE_GAME
+	then
+		return
+	end
+	_G.__SOHAI_FretbotsReloadRequested = true
+	local command = "sv_cheats 1; script_reload_code bots/FretBots"
+	local sent = false
+	if type(SendToServerConsole) == "function" then
+		sent = pcall(SendToServerConsole, "sv_cheats 1")
+			and pcall(SendToServerConsole, "script_reload_code bots/FretBots")
+	end
+	if not sent and type(SendToConsole) == "function" then
+		sent = pcall(SendToConsole, command)
+	end
+	if sent then
+		pcall(print, "[SHy-FRETTBOTS] auto-reload requested (Enable Cheats required)")
+	else
+		pcall(
+			print,
+			"[SHy-FRETTBOTS] auto-reload unavailable; press F7 or exec sohai_fretbots (Enable Cheats required)"
+		)
+	end
+end
 function Think()
+	tryAutoStartFretbots()
 	MatchTrace.MatchMarker("start", "mode=" .. tostring(GetGameMode()))
 	if GetGameMode() == GAMEMODE_CM or GetGameMode() == GAMEMODE_REVERSE_CM then
 		CaptainMode.CaptainModeLogic(allHeroNames)
