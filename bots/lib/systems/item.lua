@@ -1634,6 +1634,55 @@ function Item.RoshanClaimKind(name)
 	end
 	return nil
 end
+-- A main-inventory item cheaper than this may be put on the ground so a Roshan drop can take its
+-- slot, then picked back into the backpack. Boots of Speed and anything dearer stay in the bag:
+-- an enemy at the pit takes what is on the ground, and the pick-up back is not guaranteed.
+-- 7.42 scripts/npc/items.txt (tests/data/item_recipes_742.lua): item_boots 500, item_magic_wand 460,
+-- item_bracer 505, item_blink 2250, item_black_king_bar 4050, item_rapier 5600.
+Item.ROSHAN_ROOM_MAX_COST = 500
+-- The cannot-switch list stays in the bag too (wards, Dust, a branch, BKB): moving those is its own bug.
+local function CheapestMovableMain(hero)
+	local bestCost, bestSlot, bestName = math.huge, -1, nil
+	if hero == nil then
+		return bestSlot, bestName, bestCost
+	end
+	for slot = 0, 5 do
+		local item = hero:GetItemInSlot(slot)
+		if item ~= nil and not item:IsNull() and not Item.IsCanNotSwitchItem(item:GetName()) then
+			local name = item:GetName()
+			local cost = GetItemCost(name) or 0
+			if cost < bestCost then
+				bestCost = cost
+				bestSlot = slot
+				bestName = name
+			end
+		end
+	end
+	return bestSlot, bestName, bestCost
+end
+-- Slot to drop for a Roshan drop, or -1 when the cheapest movable item is valuable (or costs 0,
+-- which is what GetItemCost answers for an item it does not price).
+function Item.RoshanRoomDropSlot(hero)
+	local slot, _, cost = CheapestMovableMain(hero)
+	if slot >= 0 and cost > 0 and cost < Item.ROSHAN_ROOM_MAX_COST then
+		return slot
+	end
+	return -1
+end
+function Item.CanReceiveRoshanDrop(hero, itemName)
+	if hero == nil then
+		return false
+	end
+	if Item.GetEmptyNonBackpackInventoryAmount(hero) > 0 then
+		return true
+	end
+	-- Cheese, Refresher Shard and Roshan's Banner fit the backpack. The Aegis does not
+	-- (7.42 items.txt: item_aegis AllowedInBackpack 0; docs/BOT_API_RUNTIME.md).
+	if Item.RoshanClaimKind(itemName) ~= "aegis" and CountEmptySlots(hero, 6, 8) > 0 then
+		return true
+	end
+	return Item.RoshanRoomDropSlot(hero) >= 0
+end
 local function RoshanDropTier(hero, kind)
 	local human = hero.IsBot ~= nil and not hero:IsBot()
 	local pos = Role.GetPosition(hero) or 3
@@ -1664,7 +1713,9 @@ local function RoshanDropCandidate(hero, itemName)
 	if Item.HasItem(hero, itemName) then
 		return false
 	end
-	return true
+	-- A full bag of real items cannot take the drop: do not name that hero the claimant, or the
+	-- item sits at his feet while an ally with room never walks over.
+	return Item.CanReceiveRoshanDrop(hero, itemName)
 end
 function Item.ShouldClaimRoshanDrop(bot, loc, itemName)
 	local kind = Item.RoshanClaimKind(itemName)
@@ -1702,6 +1753,60 @@ function Item.ShouldClaimRoshanDrop(bot, loc, itemName)
 	local ally = winner(4000) or winner(math.huge)
 	return ally == bot
 end
+-- The whole team is standing on a Roshan drop and every bag is full of real items. One line from
+-- the closest hero, so the next game shows the aegis was left rather than a Blink being dropped.
+local function LogIfTeamCannotTake(bot)
+	if DotaTime() < (bot._roshRoomKeepAt or -999) then
+		return
+	end
+	for _, entry in pairs(GetDroppedItemList() or {}) do
+		if entry ~= nil and entry.item ~= nil and not entry.item:IsNull() and entry.location ~= nil then
+			local name = entry.item:GetName()
+			local kind = Item.RoshanClaimKind(name)
+			local here = GetUnitToLocationDistance(bot, entry.location)
+			if
+				kind ~= nil
+				and here <= 1500
+				and not Item.HasItem(bot, name)
+				and not Item.CanReceiveRoshanDrop(bot, name)
+			then
+				local someoneCan, closer = false, false
+				local players = GetTeamPlayers(GetTeam())
+				for i = 1, #players do
+					local ally = GetTeamMember(i)
+					if ally ~= nil and ally ~= bot and RoshanDropCandidate(ally, name) then
+						someoneCan = true
+						break
+					end
+					if
+						ally ~= nil
+						and ally ~= bot
+						and ally:IsAlive()
+						and GetUnitToLocationDistance(ally, entry.location) < here
+					then
+						closer = true
+					end
+				end
+				if not someoneCan and not closer then
+					bot._roshRoomKeepAt = DotaTime() + 10
+					local _, keepName, keepCost = CheapestMovableMain(bot)
+					pcall(
+						print,
+						string.format(
+							"[SHy-ROSH] t=%.0f %s %s-room keep %s cost=%s",
+							DotaTime(),
+							(string.gsub(bot:GetUnitName(), "npc_dota_hero_", "")),
+							kind,
+							keepName ~= nil and (string.gsub(keepName, "^item_", "")) or "none",
+							keepName ~= nil and tostring(keepCost) or "-"
+						)
+					)
+				end
+				return
+			end
+		end
+	end
+end
 function Item.RoshanDropDesire(bot)
 	for _, drop in pairs(GetDroppedItemList() or {}) do
 		if drop ~= nil and drop.item ~= nil and not drop.item:IsNull() then
@@ -1735,6 +1840,7 @@ function Item.TryPickupRoshanDrop(bot)
 		end
 	end
 	if best == nil or bestDist > 4500 then
+		LogIfTeamCannotTake(bot)
 		-- Nothing left to claim: pick back up the item dropped to make room (20s, within 1500).
 		local ret = bot._roshReturn
 		if ret ~= nil then
@@ -1760,29 +1866,59 @@ function Item.TryPickupRoshanDrop(bot)
 		end
 		return false
 	end
-	if Item.GetEmptyNonBackpackInventoryAmount(bot) <= 0 then
-		local cheap = Item.GetMainInvLessValItemSlot(bot)
+	local kind = Item.RoshanClaimKind(best.item:GetName())
+	local mainFull = Item.GetEmptyNonBackpackInventoryAmount(bot) <= 0
+	-- The drop order has not freed the slot yet. Dropping again would put the next item, often a
+	-- real one, on the ground beside the first.
+	if mainFull and bot._roshReturn ~= nil and DotaTime() - (bot._roshReturn.at or 0) < 2 then
+		return true
+	end
+	-- Aegis needs a main slot. The others go straight into a free backpack slot, so nothing is
+	-- dropped for them while the backpack has room.
+	local mustFreeMain = mainFull and (kind == "aegis" or CountEmptySlots(bot, 6, 8) <= 0)
+	if mustFreeMain then
+		local cheap = Item.RoshanRoomDropSlot(bot)
 		-- Bot swaps do not take effect (216 of 217 checked swaps did nothing), so moving the
-		-- cheapest item to the backpack never made room. Drop it at his feet instead, pick up the
-		-- Roshan item into the freed main slot, then pick the dropped item back up (it goes to the
+		-- item to the backpack never made room. Drop a cheap one at his feet, pick up the Roshan
+		-- item into the freed main slot, then pick the dropped item back up (it goes to the
 		-- backpack). Game 021, 32:48: nobody took the Aegis, the claimant's bag was full.
-		if cheap ~= nil and cheap >= 0 and bestDist <= 600 then
+		-- A Blink, boots or a Rapier is not dropped: it stays in the bag and another ally claims.
+		if cheap >= 0 and bestDist <= 600 then
 			local item = bot:GetItemInSlot(cheap)
 			if item ~= nil then
 				pcall(
 					print,
 					string.format(
-						"[SHy-ROSH] t=%.0f %s %s-room dropped %s",
+						"[SHy-ROSH] t=%.0f %s %s-room dropped %s cost=%d",
 						DotaTime(),
 						(string.gsub(bot:GetUnitName(), "npc_dota_hero_", "")),
-						Item.RoshanClaimKind(best.item:GetName()) or "drop",
-						(string.gsub(item:GetName(), "^item_", ""))
+						kind or "drop",
+						(string.gsub(item:GetName(), "^item_", "")),
+						GetItemCost(item:GetName()) or 0
 					)
 				)
 				bot._roshReturn = { name = item:GetName(), at = DotaTime() }
 				bot:Action_DropItem(item, bot:GetLocation())
 				return true
 			end
+		end
+		if cheap < 0 then
+			if DotaTime() >= (bot._roshRoomKeepAt or -999) then
+				bot._roshRoomKeepAt = DotaTime() + 10
+				local _, keepName, keepCost = CheapestMovableMain(bot)
+				pcall(
+					print,
+					string.format(
+						"[SHy-ROSH] t=%.0f %s %s-room keep %s cost=%s",
+						DotaTime(),
+						(string.gsub(bot:GetUnitName(), "npc_dota_hero_", "")),
+						kind or "drop",
+						keepName ~= nil and (string.gsub(keepName, "^item_", "")) or "none",
+						keepName ~= nil and tostring(keepCost) or "-"
+					)
+				)
+			end
+			return false
 		end
 	end
 	if bestDist > 120 then
