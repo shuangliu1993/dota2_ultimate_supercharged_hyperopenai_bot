@@ -488,6 +488,26 @@ function Dispel.AnalyzeDebuffs(unit)
 		canStrongDispel = canStrongDispel,
 	}
 end
+-- Roshan's Bash also applies modifier_bashed, and Throw also applies modifier_stunned. Those are
+-- scored as hero disables, so Black King Bar was the first item chosen. Bash and Throw both pierce
+-- debuff immunity (Liquipedia Debuff Immunity/Enemy Interactions), so the BKB does not answer them.
+function Dispel.OnlyRoshanCrowdControl(unit)
+	local bash = unit:HasModifier("modifier_roshan_bash")
+	local thrown = unit:HasModifier("modifier_roshan_grab") or unit:HasModifier("modifier_roshan_grab_thrown")
+	if not bash and not thrown then
+		return false
+	end
+	for _, entry in ipairs(debuffEntries) do
+		local name = entry[1]
+		if unit:HasModifier(name) then
+			local fromRoshan = (name == "modifier_bashed" and bash) or (name == "modifier_stunned" and thrown)
+			if not fromRoshan then
+				return false
+			end
+		end
+	end
+	return true
+end
 function Dispel.IsProtected(unit)
 	for _, modifierName in ipairs(protectionModifiers) do
 		if unit:HasModifier(modifierName) then
@@ -602,6 +622,23 @@ function Dispel.ShouldUseSelfDispelItem(bot)
 					local item = bot:GetItemInSlot(slot)
 					if item and item:IsFullyCastable() then
 						if itemName == "item_black_king_bar" and analysis.worstSeverity < 6 then
+							continueLoop = true
+							break
+						end
+						if itemName == "item_black_king_bar" and Dispel.OnlyRoshanCrowdControl(bot) then
+							local now = DotaTime()
+							if now >= (bot._bkbRoshanSkipAt or -999) then
+								bot._bkbRoshanSkipAt = now + 4
+								pcall(function()
+									print(
+										string.format(
+											"[SHy-ITEM] t=%.0f %s bkb-skip why=roshan",
+											now,
+											string.gsub(bot:GetUnitName(), "npc_dota_hero_", "")
+										)
+									)
+								end)
+							end
 							continueLoop = true
 							break
 						end

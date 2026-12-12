@@ -863,6 +863,15 @@ function GetDesireHelper()
 		bot._creepLowUntil = nil
 		return RetreatTag(142, BOT_MODE_DESIRE_NONE)
 	end
+	-- Over 80 Madness with a spell ready: running lets the 2.5s debuff fall off short of 100.
+	-- Below a quarter health she still runs; the spell think can throw what is already in range.
+	if Fu.GetHP(bot) >= 0.25 and Fu.BexMadnessCommit(bot) ~= nil then
+		bot._towerEscapeUntil = nil
+		bot._hardRetreatUntil = nil
+		bot._overEvasiveUntil = nil
+		bot._creepLowUntil = nil
+		return RetreatTag(148, BOT_MODE_DESIRE_NONE)
+	end
 	if activeMode == BOT_MODE_EVASIVE_MANEUVERS or bot._towerEscapeUntil ~= nil then
 		local okEscape, towerEscape = pcall(TowerEscapeDesire)
 		if not okEscape then
@@ -1202,7 +1211,9 @@ function GetDesireHelper()
 		return RetreatTag(340, creepLow)
 	end
 	if bot:DistanceFromFountain() <= 4000 and not isInTeamFight then
-		if hpRatio <= 0.6 or mpRatio < 0.4 then
+		local nearBaseFight = hpRatio >= 0.8 and Fu.GetTeamFightLocation(bot)
+		local joinNearBaseFight = nearBaseFight ~= nil and GetUnitToLocationDistance(bot, nearBaseFight) <= 2400
+		if not joinNearBaseFight and (hpRatio <= 0.6 or mpRatio < 0.4) then
 			if lastStand then
 				LastStandLog("350")
 			else
@@ -1270,9 +1281,28 @@ function GetDesireHelper()
 			end
 		end
 	end
+	-- Count alive allies in the same 3200 radius as recentlySeenEnemies so a backline hero approaching or
+	-- standing behind a teamfight does not compare 3200-range enemies against only 1600-range allies.
+	local wideAllyCount = allyCount
+	if recentlySeenEnemies > enemyCount then
+		local alliesIn3200 = 0
+		for _, allyHero in pairs(GetUnitList(UNIT_LIST_ALLIED_HEROES) or {}) do
+			if
+				Fu.IsValidHero(allyHero)
+				and not allyHero:IsIllusion()
+				and not Fu.IsMeepoClone(allyHero)
+				and GetUnitToUnitDistance(bot, allyHero) <= 3200
+				and not allyHero:HasModifier("modifier_teleporting")
+			then
+				alliesIn3200 = alliesIn3200 + 1
+			end
+		end
+		wideAllyCount = Max(allyCount, alliesIn3200)
+	end
 	enemyCount = Max(enemyCount, recentlySeenEnemies)
 	enemyCount = enemyCount + nearby.enemyNearbyExtra
 	allyCount = allyCount + nearby.allyNearbyExtra
+	local extraWideAllies = Max(0, wideAllyCount - #allyHeroes)
 	if
 		Fu.IsInLaningPhase()
 		and Fu.IsValidBuilding(allyTowers[1])
@@ -1303,6 +1333,18 @@ function GetDesireHelper()
 			end
 		end
 	end
+	local effectiveOutnumber = Max(
+		(#enemyHeroes + nearby.enemyNearbyExtra) - allyCount,
+		(recentlySeenEnemies + nearby.enemyNearbyExtra) - (allyCount + extraWideAllies)
+	)
+	local effectiveEnemyCompare = allyCount + effectiveOutnumber
+	local nearTeamFight = isInTeamFight
+	if not nearTeamFight then
+		local fightLoc = Fu.GetTeamFightLocation(bot)
+		if fightLoc ~= nil and GetUnitToLocationDistance(bot, fightLoc) <= 2400 then
+			nearTeamFight = true
+		end
+	end
 	hpRatio = Clamp(hpRatio + healthRegen * 5.0 / bot:GetMaxHealth(), 0, 1)
 	mpRatio = Clamp(mpRatio + manaRegen * 5.0 / bot:GetMaxMana(), 0, 1)
 	local healthScore = 0
@@ -1319,11 +1361,13 @@ function GetDesireHelper()
 	healthScore = RemapValClamped(healthScore, 0, 1, 0, maxDesire)
 	local desire = maxDesire - (healthScore + maxDesire - maxDesire * (1 - healthScore ^ 2 / maxDesire) ^ 4) / 2
 	if enemyCount > 0 then
-		if enemyCount - allyCount > 0 then
-			desire = desire + (enemyCount - allyCount) * GetAdjustedDesireValue(BOT_MODE_DESIRE_HIGH) / 4
+		if effectiveOutnumber > 0 then
+			desire = desire + effectiveOutnumber * GetAdjustedDesireValue(BOT_MODE_DESIRE_HIGH) / 4
 		end
-		if not weAreStronger and enemyCount >= allyCount then
-			desire = desire + GetAdjustedDesireValue(0.25)
+		if not weAreStronger and effectiveEnemyCompare >= allyCount then
+			if not (nearTeamFight and hpRatio >= 0.8 and effectiveOutnumber <= 1) then
+				desire = desire + GetAdjustedDesireValue(0.25)
+			end
 		end
 		if allyCount >= enemyCount or weAreStronger then
 			if

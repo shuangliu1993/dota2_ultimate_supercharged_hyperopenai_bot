@@ -78,7 +78,16 @@ local t = {
 	{ name = "item_enhancement_hulking", tier = 5, roles = { 1, 1, 1, 1, 1 }, realName = "Hulking Enhancement" },
 	{ name = "item_enhancement_manic", tier = 5, roles = { 1, 1, 1, 1, 1 }, realName = "Manic Enhancement" },
 }
-function NeutralItems:GetRandomEnhanByTier(k)
+local heroEnhanPrefs = {
+	-- Cast range first (Keen-Eyed T2-T3 +100/120, Boundless T5 +275), then debuff/spell amp (Timeless) / Mystical.
+	["npc_dota_hero_bex"] = {
+		"item_enhancement_boundless",
+		"item_enhancement_keen_eyed",
+		"item_enhancement_timeless",
+		"item_enhancement_mystical",
+	},
+}
+function NeutralItems:GetRandomEnhanByTier(k, hero)
 	local u = {}
 	for m, v in ipairs(t) do
 		if v.tier == k then
@@ -87,6 +96,18 @@ function NeutralItems:GetRandomEnhanByTier(k)
 	end
 	if #u == 0 then
 		return nil
+	end
+	if hero ~= nil and hero.GetUnitName ~= nil then
+		local prefs = heroEnhanPrefs[hero:GetUnitName()]
+		if prefs ~= nil then
+			for _, prefName in ipairs(prefs) do
+				for _, candidate in ipairs(u) do
+					if candidate.name == prefName then
+						return candidate
+					end
+				end
+			end
+		end
 	end
 	return u[math.random(#u)]
 end
@@ -167,7 +188,7 @@ function NeutralItems.GiveItem(A, B, C, D)
 		else
 			B:AddItem(n)
 		end
-		local E = NeutralItems:GetRandomEnhanByTier(D)
+		local E = NeutralItems:GetRandomEnhanByTier(D, B)
 		if E then
 			local F = CreateItem(E.name, B, B)
 			if F == nil then

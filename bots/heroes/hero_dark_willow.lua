@@ -361,6 +361,7 @@ local JUMP_ITEMS = {
 	"item_arcane_blink",
 	"item_force_staff",
 	"item_hurricane_pike",
+	"item_caduceus",
 }
 local JUMP_SPELLS = {
 	antimage_blink = true,

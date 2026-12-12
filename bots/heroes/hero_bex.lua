@@ -22,7 +22,8 @@ local sRoleItemsBuyList = {}
 -- Tanky spell-spammer core / utility support. Shard early (splits Cosmic Horrors and spawns them when
 -- Howling Mass loses barrier; item_purchase arms the 15:00 buy without stalling earlier items),
 -- then Shiva's Guard -> Octarine Core -> BKB -> Aghanim's Scepter (Tendril from Beyond) -> Bloodstone,
--- followed by Blessing, Linken's Sphere, and Moon Shard. One boot family: Arcane Boots.
+-- followed by Blessing, Linken's Sphere, and Moon Shard. Arcane Boots early; Boots of Travel last, and
+-- the old pair is sold.
 local coreItems = {
 	"item_tango",
 	"item_double_branches",
@@ -41,6 +42,7 @@ local coreItems = {
 	"item_ultimate_scepter_2",
 	"item_sphere",
 	"item_moon_shard",
+	"item_travel_boots",
 }
 local supportItems = {
 	"item_tango",
@@ -59,6 +61,7 @@ local supportItems = {
 	"item_ultimate_scepter_2",
 	"item_bloodstone",
 	"item_moon_shard",
+	"item_travel_boots",
 }
 sRoleItemsBuyList["pos_1"] = coreItems
 sRoleItemsBuyList["pos_2"] = coreItems
@@ -71,6 +74,8 @@ X["sSellList"] = {
 	"item_null_talisman",
 	"item_black_king_bar",
 	"item_magic_wand",
+	"item_travel_boots",
+	"item_arcane_boots",
 }
 if Fu.Role.IsPvNMode() or Fu.Role.IsAllShadow() then
 	X["sBuyList"], X["sSellList"] = { "PvN_mid" }, {}
@@ -359,9 +364,11 @@ end
 -- Cosmic Horrors: point, cast 900, min_range 200, impact_radius 275, cast point 0.3,
 -- projectile_travel_time 0.75, impact_damage 50/75/100/125 magical (VPK npc_dota_hero_bex.txt).
 function X.ConsiderHorrors()
-	if not Ready(horrorsAbility) or not CanSpend(horrorsAbility:GetManaCost()) then
+	if not Ready(horrorsAbility) then
 		return BOT_ACTION_DESIRE_NONE, nil, nil
 	end
+	-- Saving mana for the ult still yields to a Madness finish: impact is 8, then the Horror keeps hitting.
+	local reservedUlt = not CanSpend(horrorsAbility:GetManaCost())
 	local rawCastRange = horrorsAbility:GetCastRange()
 	local realCastRange = (rawCastRange ~= nil and rawCastRange > 0) and rawCastRange or 900
 	local minRange = Special(horrorsAbility, "min_range", 200)
@@ -389,6 +396,21 @@ function X.ConsiderHorrors()
 	local function AimHero(enemy)
 		local pred = PredictHorrorsLoc(enemy, lead, maxHeroShift)
 		return ClampHorrorsLoc(pred, minRange, realCastRange, enemy:GetLocation())
+	end
+	-- Over 80 Madness and this glob is up: root them and add stacks before the 2.5s debuff falls off.
+	local madTarget, madStacks = Fu.BexMadnessCommit(bot)
+	if
+		madTarget ~= nil
+		and GetUnitToUnitDistance(bot, madTarget) <= realCastRange
+		and Fu.CanCastOnNonMagicImmune(madTarget)
+	then
+		local loc = AimHero(madTarget)
+		if loc ~= nil then
+			return BOT_ACTION_DESIRE_HIGH, loc, string.format("madness(%d)", madStacks)
+		end
+	end
+	if reservedUlt then
+		return BOT_ACTION_DESIRE_NONE, nil, nil
 	end
 	-- Kill secure on any enemy hero in range.
 	for _, enemy in ipairs(enemyHeroes) do
@@ -558,6 +580,7 @@ end
 local function GraspEnemiesNear(loc, radius)
 	local count = 0
 	local lowHp = false
+	local madness = false
 	for _, enemy in pairs(Fu.GetEnemiesNearLoc(loc, radius) or {}) do
 		if
 			Fu.IsValidHero(enemy)
@@ -569,16 +592,20 @@ local function GraspEnemiesNear(loc, radius)
 			if Fu.GetHP(enemy) < 0.65 then
 				lowHp = true
 			end
+			if Fu.BexMadnessStacks(enemy) > 80 then
+				madness = true
+			end
 		end
 	end
-	return count, lowHp
+	return count, lowHp, madness
 end
 -- Eldritch Grasp: allied unit or building (target_type 55: hero | creep | building | basic | other),
 -- cast 700, tentacle_range 425/475/525/575, duration 3s (datafeed hero_id 150).
 function X.ConsiderGrasp()
-	if not Ready(graspAbility) or not CanSpend(graspAbility:GetManaCost()) then
+	if not Ready(graspAbility) then
 		return BOT_ACTION_DESIRE_NONE, nil, nil, 0
 	end
+	local reservedUlt = not CanSpend(graspAbility:GetManaCost())
 	local castRange = Fu.GetProperCastRange(false, bot, graspAbility:GetCastRange())
 	if castRange <= 0 then
 		castRange = 700
@@ -588,6 +615,7 @@ function X.ConsiderGrasp()
 	local seen = {}
 	local best, bestKind, bestCount, bestScore = nil, nil, 0, -999
 	local bestLowHp = false
+	local bestMadness = false
 	local function ConsiderAnchor(unit, kind, bonus)
 		if unit == nil or seen[unit] or unit:IsNull() then
 			return
@@ -596,13 +624,14 @@ function X.ConsiderGrasp()
 		if GetUnitToUnitDistance(bot, unit) > castRange then
 			return
 		end
-		local count, lowHp = GraspEnemiesNear(unit:GetLocation(), radius)
+		local count, lowHp, madness = GraspEnemiesNear(unit:GetLocation(), radius)
 		if count <= 0 then
 			return
 		end
-		local score = count * 100 + bonus
+		-- Pulling a hero who is already over 80 Madness outranks a bigger grab that misses them.
+		local score = count * 100 + bonus + (madness and 500 or 0)
 		if score > bestScore then
-			best, bestKind, bestCount, bestScore, bestLowHp = unit, kind, count, score, lowHp
+			best, bestKind, bestCount, bestScore, bestLowHp, bestMadness = unit, kind, count, score, lowHp, madness
 		end
 	end
 	-- Allied towers: pulling a diving enemy onto a tower is top value.
@@ -661,6 +690,13 @@ function X.ConsiderGrasp()
 	if best == nil then
 		return BOT_ACTION_DESIRE_NONE, nil, nil, 0
 	end
+	-- Grasp on a hero over 80: 4 Madness a second plus 14 on the pull (datafeed bex_eldritch_grasp).
+	if bestMadness then
+		return BOT_ACTION_DESIRE_HIGH, best, bestKind, bestCount
+	end
+	if reservedUlt then
+		return BOT_ACTION_DESIRE_NONE, nil, nil, 0
+	end
 	-- Always cast in fights, rolls, tower pulls, multi-hero grabs, or non-self retreat peels.
 	if
 		isInTeamFight
@@ -687,6 +723,13 @@ function X.ConsiderHowling()
 	end
 	if bot:HasModifier("modifier_bloodseeker_rupture") then
 		return BOT_ACTION_DESIRE_NONE, nil
+	end
+	-- Chew is 18/20/22 Madness a second in 250 (datafeed bex_howling_mass). Her attack range is 600,
+	-- so once she is on them a roll from 750 still reaches the chew before a fresh 2.5s stack falls off
+	-- (1s cast point, 550 speed). A 1v1 never used to press this; 100 Madness is the kill.
+	local madTarget, madStacks = Fu.BexMadnessCommit(bot)
+	if madTarget ~= nil and Fu.GetHP(bot) >= 0.25 and GetUnitToUnitDistance(bot, madTarget) <= 750 then
+		return BOT_ACTION_DESIRE_HIGH, string.format("madness(%d)", madStacks)
 	end
 	if isInTeamFight and HeroesNear(bot, 1200) >= 2 then
 		return BOT_ACTION_DESIRE_HIGH, "teamfight"
@@ -727,12 +770,23 @@ function X.ConsiderShriek()
 	if InHowlingMass() or not Ready(shriekAbility) then
 		return BOT_ACTION_DESIRE_NONE, nil
 	end
-	if isRetreating or Fu.GetHP(bot) < 0.4 then
-		return BOT_ACTION_DESIRE_NONE, nil
-	end
 	local castRange = Fu.GetProperCastRange(false, bot, shriekAbility:GetCastRange())
 	if castRange <= 0 then
 		castRange = 1100
+	end
+	-- 20 Madness a second (datafeed bex_shriek). One second of channel crosses from 80 to 100.
+	local madTarget = Fu.BexMadnessCommit(bot)
+	if
+		madTarget ~= nil
+		and Fu.GetHP(bot) >= 0.3
+		and GetUnitToUnitDistance(bot, madTarget) <= castRange
+		and bot:IsFacingLocation(madTarget:GetLocation(), 40)
+		and Fu.CanCastOnNonMagicImmune(madTarget)
+	then
+		return BOT_ACTION_DESIRE_HIGH, madTarget:GetLocation(), "madness"
+	end
+	if isRetreating or Fu.GetHP(bot) < 0.4 then
+		return BOT_ACTION_DESIRE_NONE, nil
 	end
 	for _, enemy in pairs(Fu.GetNearbyHeroes(bot, castRange, true, BOT_MODE_NONE) or {}) do
 		if
@@ -756,6 +810,15 @@ function X.ConsiderTendril()
 	local castRange = Fu.GetProperCastRange(false, bot, tendrilAbility:GetCastRange())
 	if castRange <= 0 then
 		castRange = 900
+	end
+	-- 15 Madness on hit (datafeed bex_tendril). One hero over 80 is enough; the AoE check wanted two.
+	local madTarget = Fu.BexMadnessCommit(bot)
+	if
+		madTarget ~= nil
+		and GetUnitToUnitDistance(bot, madTarget) <= castRange
+		and Fu.CanCastOnNonMagicImmune(madTarget)
+	then
+		return BOT_ACTION_DESIRE_HIGH, madTarget:GetLocation()
 	end
 	local aoe = bot:FindAoELocation(true, true, bot:GetLocation(), castRange, BonusRadius(300), 0, 0)
 	if aoe ~= nil and aoe.count ~= nil and aoe.count >= 2 then
@@ -816,12 +879,15 @@ function X.SkillsComplement()
 	end
 	local howlingDesire, howlingReason = X.ConsiderHowling()
 	if howlingDesire > 0 then
+		-- Cast point 1s (datafeed bex_howling_mass). An attack order in that window cancels the roll.
+		bot.bexHoldMoveUntil = DotaTime() + 1.15
 		Say("howling", string.format(" reason=%s enemies=%d", howlingReason or "?", HeroesNear(bot, 1200)))
 		bot:Action_UseAbility(howlingAbility)
 		return
 	end
 	local horrorDesire, horrorLoc, horrorReason = X.ConsiderHorrors()
 	if horrorDesire > 0 then
+		bot.bexHoldMoveUntil = DotaTime() + 0.4
 		local me = bot:GetLocation()
 		Say(
 			"horrors",
@@ -850,9 +916,13 @@ function X.SkillsComplement()
 		bot:Action_UseAbilityOnLocation(tendrilAbility, tendrilLoc)
 		return
 	end
-	local shriekDesire, shriekLoc = X.ConsiderShriek()
+	local shriekDesire, shriekLoc, shriekReason = X.ConsiderShriek()
 	if shriekDesire > 0 then
-		Say("shriek", "")
+		-- 20 Madness a second. Hold the channel long enough to cross from 80 to 100, then she can attack.
+		if shriekReason == "madness" then
+			bot.bexHoldMoveUntil = DotaTime() + 1.2
+		end
+		Say("shriek", shriekReason ~= nil and (" reason=" .. shriekReason) or "")
 		bot:Action_UseAbilityOnLocation(shriekAbility, shriekLoc)
 	end
 end

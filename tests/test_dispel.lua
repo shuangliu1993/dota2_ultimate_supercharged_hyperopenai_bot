@@ -88,6 +88,23 @@ T.test("self-dispel: a ready item is still used on a real debuff, and kept witho
 	T.ok(clean.reads.modifiers > 0, "the debuffs were read")
 end)
 
+T.test("self-dispel: Roshan's bash and throw do not spend Black King Bar", function()
+	local Dispel = dispel()
+	local bkb = { [2] = { name = "item_black_king_bar", ready = true } }
+	local bashed = fakeBot(bkb, { modifier_bashed = true, modifier_roshan_bash = true })
+	T.eq(Dispel.ShouldUseSelfDispelItem(bashed), -1, "Roshan bash")
+	local thrown = fakeBot(bkb, { modifier_stunned = true, modifier_roshan_grab = true })
+	T.eq(Dispel.ShouldUseSelfDispelItem(thrown), -1, "Roshan throw")
+	local heroBash = fakeBot(bkb, { modifier_bashed = true })
+	T.eq(Dispel.ShouldUseSelfDispelItem(heroBash), 2, "a hero bash still uses it")
+	local hexed = fakeBot(bkb, {
+		modifier_bashed = true,
+		modifier_roshan_bash = true,
+		modifier_sheepstick_debuff = true,
+	})
+	T.eq(Dispel.ShouldUseSelfDispelItem(hexed), 2, "a hero hex during the bash still uses it")
+end)
+
 T.test("AnalyzeDebuffs gives the same answer on every call (the debuff list is built once)", function()
 	local Dispel = dispel()
 	local bot = fakeBot({}, { modifier_stunned = true, modifier_bashed = true })

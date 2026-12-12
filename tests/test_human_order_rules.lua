@@ -371,7 +371,7 @@ T.test(
 		T.eq(plan[1].key, "dead", "nobody free: the nearest says why")
 		T.eq(plan[1].seconds, 20, "with the respawn time")
 		T.eq(plan[1].id, 4, "that bot says it")
-		T.eq(R.ReplyPlan("gank", "refuse", "nobody-free", nil, { now = 900 })[1].key, "busy", "nobody at all")
+		T.eq(R.ReplyPlan("gank", "refuse", "nobody-free", nil, { now = 900 })[1].key, "nobody", "nobody at all")
 		-- Game 078: the nearest bot was held by the Roshan gather; it says so, a push / defend with its own lane.
 		plan = R.ReplyPlan("farm", "refuse", "nobody-free", { id = 4, key = R.BusyKey("busy:roshan") }, { now = 900 })
 		T.eq(plan[1].key, "busy-roshan", "busy with Roshan")
@@ -379,8 +379,14 @@ T.test(
 		T.eq(plan[1].lane, "top", "its own push lane")
 		T.eq(R.BusyKey("busy:push-top"), "busy-push", "push")
 		T.eq(R.BusyKey("busy:defend-mid"), "busy-defend", "defend")
-		T.eq(R.BusyKey("busy:farm"), "busy", "farm: can't now")
+		T.eq(R.BusyKey("busy:farm"), "busy-farm", "farming")
+		T.eq(R.BusyKey("busy:team-roam"), "busy-roam", "a team roam")
+		T.eq(R.BusyKey("busy:ally-defend"), "busy-ally", "helping an ally")
 		T.eq(R.BusyKey("fight"), "busy", "not a busy state")
+		T.eq(R.RefusalKey("busy:farm", "ignore"), "busy-farm", "farm names itself")
+		T.eq(R.RefusalKey("fight", "far"), "in-fight", "a fight names itself")
+		T.eq(R.RefusalKey("ok", "far"), "too-far", "free but out of range")
+		T.eq(R.RefusalKey("dead", "ignore"), "dead", "dead stays dead")
 		T.ok(R.IsRefusalKey("busy-roshan") and R.IsRefusalKey("busy-push"), "busy lines are reasons")
 		-- At most one reason per 30s per team.
 		T.eq(
@@ -514,6 +520,54 @@ T.test("human orders: a force skips dead, channelling and very low bots, they jo
 	T.eq(R.ForceRejoin("low-hp", { state = "ok", hp = 0.55 }), true, "55%: healed")
 	T.eq(R.ForceRejoin("channel", { state = "ok", hp = 0.9, channeling = true }), false, "still channelling")
 	T.eq(R.ForceRejoin("channel", { state = "ok", hp = 0.9 }), true, "channel over")
+end)
+
+-- Maintainer 2026-12-09: one attack ping on an enemy hero or tower is a high-priority order for nearby bots,
+-- and a bot that is already retreating does not take it.
+T.test("human orders: an attack call leaves a retreating bot out", function()
+	local R = rules()
+	T.eq(R.HoldRetreat("gank", false), true, "a hero ping")
+	T.eq(R.HoldRetreat("focus", false), true, "a hero in a fight")
+	T.eq(R.HoldRetreat("push", true), true, "their tower")
+	T.eq(R.HoldRetreat("push", false), false, "a wave is not a tower call")
+	T.eq(R.HoldRetreat("defend", true), false, "a defence still takes a retreating bot")
+	T.eq(R.HoldRetreat("rosh", false), false, "roshan")
+	local cands = {
+		{ id = 1, dist = 800, state = "ok", hp = 0.9, retreatMode = false },
+		{ id = 2, dist = 1500, state = "retreat", hp = 0.45, retreatMode = true },
+		{ id = 3, dist = 2200, state = "ok", hp = 0.8, retreatMode = false },
+		{ id = 4, dist = 5000, state = "ok", hp = 0.9, retreatMode = false },
+	}
+	local opts = { now = 900, tier = "force-near", spareRetreat = true }
+	local obey, queue, _, decisions = R.PickResponders("gank", cands, 2, opts)
+	T.eq(#obey, 2, "nearby bots that are not retreating")
+	T.eq(obey[1], 1, "nearest first")
+	T.eq(obey[2], 3, "the other nearby bot")
+	T.eq(#queue, 1, "the retreating bot waits")
+	T.eq(queue[1], 2, "queued")
+	T.eq(decisions[2].why, "retreat", "why=retreat")
+	T.eq(decisions[4].answer, "far", "past 4000 stays out on one ping")
+	local rejoinOpts = { spareRetreat = true }
+	local stillOut = { state = "ok", hp = 0.45, retreatMode = true }
+	T.eq(R.ForceRejoin("retreat", stillOut, rejoinOpts), false, "still retreating")
+	T.eq(R.ForceRejoin("retreat", { state = "ok", hp = 0.45 }, rejoinOpts), true, "retreat over: joins")
+	-- Farming hard is not retreat mode, so the attack call takes that bot.
+	obey = R.PickResponders("focus", {
+		{ id = 1, dist = 900, state = "retreat", hp = 0.95, retreatMode = false },
+	}, 5, opts)
+	T.eq(obey[1], 1, "not in retreat mode: goes")
+	obey, queue = R.PickResponders("push", {
+		{ id = 1, dist = 400, state = "ok", hp = 0.9 },
+		{ id = 2, dist = 900, state = "retreat", hp = 0.4, retreatMode = true },
+	}, 5, { lane = "mid", now = 900, tier = "force-near", spareRetreat = true })
+	T.eq(obey[1], 1, "tower call: the bot that is not retreating")
+	T.eq(queue[1], 2, "tower call: the retreating bot waits")
+	-- A third ping still calls the far bot, and still not the one retreating.
+	obey, queue = R.PickResponders("gank", cands, 2, { now = 900, tier = "force-all", spareRetreat = true })
+	T.eq(#obey, 3, "force all: the far bot too")
+	T.eq(#queue, 1, "force all: still not while retreating")
+	obey = R.PickResponders("gank", cands, 2, { now = 900, tier = "force-near" })
+	T.eq(#obey, 3, "without spareRetreat a force still takes the retreating bot")
 end)
 
 T.test("human orders: a ping is a request, insist and chat are orders", function()
@@ -703,11 +757,15 @@ T.test("human orders: a forced order's desire beats the team's calls, not a stro
 	-- Largo had obeyed the camp ping (id=31) when the gather took him: on the order, but not in its mode.
 	T.eq(R.IsBusy("roshan", 0.96, 0.75, "farm"), true, "obeying a camp order, held by the Roshan gather: busy")
 	T.eq(R.IsBusy("farm", 0.97, 0.75, "farm"), false, "in the mode of its own forced order: not busy")
-	T.eq(R.BusyKey("busy:ally-defend"), "busy", "defending an ally: can't now, no lane")
+	T.eq(R.BusyKey("busy:ally-defend"), "busy-ally", "helping an ally")
 	local Lines = require(GetScriptDirectory() .. "/lib/data/human_order_lines")
 	T.eq(Lines.Get("en", "busy-roshan", "Leshrac"), "Going Roshan", "busy with Roshan")
 	T.eq(Lines.Get("en", "busy-push", "Leshrac", nil, { lane = "top" }), "Pushing top", "busy pushing top")
 	T.eq(Lines.Get("en", "busy-defend", "Leshrac", nil, { lane = "mid" }), "Defending mid", "busy defending mid")
+	T.eq(Lines.Get("en", "busy-farm", "Leshrac"), "Can't now, farming", "farm names the reason")
+	T.eq(Lines.Get("en", "too-far", "Leshrac"), "Can't now, too far", "out of range")
+	T.eq(Lines.Get("en", "in-fight", "Leshrac"), "Can't now, in a fight", "in a fight")
+	T.eq(Lines.Get("zh", "busy-ward", "Leshrac"), "现在去不了，在做眼", "warding in Chinese")
 end)
 
 -- Game 079, 5:50 (maintainer: "i only ping mid tower once but alchemist on bottom lane answer it"): one ping on the

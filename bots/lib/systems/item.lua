@@ -10,6 +10,7 @@ local specifiedItemSet = {
 	["item_black_king_bar"] = true,
 	["item_manta"] = true,
 	["item_force_staff"] = true,
+	["item_caduceus"] = true,
 }
 local sDebugItems = {
 	"item_mango_tree",
@@ -50,6 +51,7 @@ local sDebugItems = {
 	"item_ethereal_blade",
 	"item_flask",
 	"item_force_staff",
+	"item_caduceus",
 	"item_ghost",
 	"item_glimmer_cape",
 	"item_guardian_greaves",
@@ -272,6 +274,7 @@ Item["sTopItems"] = {
 	"item_hydras_breath",
 	"item_consecrated_wraps",
 	"item_crellas_crozier",
+	"item_caduceus",
 }
 local topItemSet = ToSet(Item["sTopItems"])
 Item["tEarlyItem"] = {
@@ -446,6 +449,7 @@ local sNotSellItems = {
 	"item_hyperstone",
 	"item_manta",
 	"item_hurricane_pike",
+	"item_caduceus",
 	"item_mjollnir",
 	"item_nullifier",
 	"item_octarine_core",
@@ -589,6 +593,7 @@ local sCompositeItems = {
 	"item_hydras_breath",
 	"item_consecrated_wraps",
 	"item_crellas_crozier",
+	"item_caduceus",
 	"item_new_1",
 	"item_new_2",
 	"item_new_3",

@@ -563,4 +563,10 @@ return {
 		sCnName = "拉尔戈",
 		sEnName = "Largo",
 	},
+	["npc_dota_hero_bex"] = {
+		sNormName = "Bex",
+		sShortName = "bex",
+		sCnName = "Bex & Bogg",
+		sEnName = "Bex & Bogg",
+	},
 }

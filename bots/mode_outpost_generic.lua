@@ -696,6 +696,53 @@ function ThinkIndividualRoaming()
 			return true
 		end
 	end
+	-- Bex & Bogg: The Howling Mass rolls like Gyroshell. Engorge is hidden until the roll starts,
+	-- so that is the signal. Hold still for the Engorge cast point (0.3s, datafeed hero_id 150).
+	if bot:GetUnitName() == "npc_dota_hero_bex" then
+		local howling = bot:GetAbilityByName("bex_howling_mass")
+		if howling ~= nil and not howling:IsNull() and howling:IsInAbilityPhase() then
+			return true
+		end
+		local engorge = bot:GetAbilityByName("bex_engorge")
+		if engorge ~= nil and not engorge:IsNull() and not engorge:IsHidden() then
+			if bot.bexHoldMoveUntil ~= nil and DotaTime() < bot.bexHoldMoveUntil then
+				return true
+			end
+			if Fu.IsInTeamFight(bot, 1600) then
+				local rollTarget = nil
+				local maxHealth = 0
+				for _, enemyHero in pairs(GetUnitList(UNIT_LIST_ENEMY_HEROES)) do
+					if
+						Fu.IsValidHero(enemyHero)
+						and Fu.IsInRange(bot, enemyHero, 2200)
+						and Fu.CanBeAttacked(enemyHero)
+						and maxHealth < enemyHero:GetHealth()
+					then
+						maxHealth = enemyHero:GetHealth()
+						rollTarget = enemyHero
+					end
+				end
+				if rollTarget ~= nil then
+					bot:Action_MoveToLocation(Fu.GetCorrectLoc(rollTarget, 0.2))
+					return true
+				end
+			end
+			if Fu.IsRetreating(bot) then
+				bot:Action_MoveToLocation(Fu.GetTeamFountain())
+				return true
+			end
+			local rollEnemies = bot:GetNearbyHeroes(880, true, BOT_MODE_NONE)
+			if rollEnemies ~= nil and Fu.IsValidHero(rollEnemies[1]) then
+				bot:Action_MoveToLocation(Fu.GetCorrectLoc(rollEnemies[1], 0.2))
+				return true
+			end
+			local rollCreeps = bot:GetNearbyCreeps(880, true)
+			if rollCreeps ~= nil and Fu.IsValid(rollCreeps[1]) then
+				bot:Action_MoveToLocation(rollCreeps[1]:GetLocation())
+				return true
+			end
+		end
+	end
 	if bot:HasModifier("modifier_primal_beast_trample") then
 		local allies = Fu.GetAlliesNearLoc(bot:GetLocation(), 1200)
 		local enemies = Fu.GetEnemiesNearLoc(bot:GetLocation(), 1200)
@@ -2251,6 +2298,17 @@ heroSpecificDesire["npc_dota_hero_pangolier"] = function()
 		if highPriorityAbility:IsInAbilityPhase() or bot:HasModifier("modifier_pangolier_gyroshell") then
 			return BOT_DESIRE_OVERRIDE * 1.5
 		end
+	end
+	return BOT_MODE_DESIRE_NONE
+end
+heroSpecificDesire["npc_dota_hero_bex"] = function()
+	local howling = bot:GetAbilityByName("bex_howling_mass")
+	if howling ~= nil and not howling:IsNull() and howling:IsInAbilityPhase() then
+		return BOT_DESIRE_OVERRIDE * 1.5
+	end
+	local engorge = bot:GetAbilityByName("bex_engorge")
+	if engorge ~= nil and not engorge:IsNull() and not engorge:IsHidden() then
+		return BOT_DESIRE_OVERRIDE * 1.5
 	end
 	return BOT_MODE_DESIRE_NONE
 end

@@ -581,7 +581,13 @@ function Utils.IsHumanPlayerInTeam(team)
 	if humanPlayerInTeam[team] ~= nil then
 		return humanPlayerInTeam[team]
 	end
-	for _, playerId in ipairs(GetTeamPlayers(team)) do
+	-- Nil while hero_selection.lua is still loading, before the lobby has players.
+	-- Do not cache that: a later call has to see the human.
+	local players = GetTeamPlayers(team)
+	if type(players) ~= "table" then
+		return false
+	end
+	for _, playerId in ipairs(players) do
 		if not IsPlayerBot(playerId) then
 			humanPlayerInTeam[team] = true
 			return true
@@ -679,6 +685,7 @@ Utils.BuggyHeroesDueToValveTooLazy = {
 	[HeroName.Hoodwink] = true,
 	[HeroName.IO] = true,
 	[HeroName.Kez] = true,
+	[HeroName.Bex] = true,
 }
 Utils.HighGroundTowers = { Tower.Top3, Tower.Mid3, Tower.Bot3, Tower.Base1, Tower.Base2 }
 Utils.FirstTierTowers = { Tower.Top1, Tower.Mid1, Tower.Bot1 }
@@ -704,6 +711,7 @@ local initiatorRequirements = {
 	[HeroName.Enigma] = { minLevel = 6, requiredItems = {}, requiredModifiers = {} },
 	[HeroName.Earthshaker] = { minLevel = 6, requiredItems = { "item_blink" }, requiredModifiers = {} },
 	[HeroName.Invoker] = { minLevel = 9, requiredItems = {}, requiredModifiers = {} },
+	[HeroName.Bex] = { minLevel = 6, requiredItems = {}, requiredModifiers = {} },
 	[HeroName.SandKing] = { minLevel = 6, requiredItems = { "item_blink" }, requiredModifiers = {} },
 	[HeroName.TrollWarlord] = {
 		minLevel = 6,
@@ -785,6 +793,7 @@ Utils.ImportantSpells = {
 	[HeroName.Zeus] = { "zuus_thundergods_wrath" },
 	[HeroName.Abaddon] = { "abaddon_borrowed_time" },
 	[HeroName.Bane] = { "bane_fiends_grip" },
+	[HeroName.Bex] = { "bex_howling_mass" },
 	[HeroName.Batrider] = { "batrider_flaming_lasso" },
 	[HeroName.Beastmaster] = { "beastmaster_primal_roar" },
 	[HeroName.Brewmaster] = { "brewmaster_primal_split" },

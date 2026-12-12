@@ -413,6 +413,7 @@ local tPromoteFromBackpack = {
 	item_black_king_bar = true,
 	item_force_staff = true,
 	item_hurricane_pike = true,
+	item_caduceus = true,
 	item_blade_mail = true,
 	item_glimmer_cape = true,
 	item_nullifier = true,

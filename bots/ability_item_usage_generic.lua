@@ -426,8 +426,11 @@ local function LevelUpAbilities()
 			bot.ohaTalentOrder = nil
 		elseif orderedTalent:GetLevel() >= 1 then
 			bot.ohaTalentOrder = nil
-			if abilityLevelUpList[1] == talentOrder.name then
-				table.remove(abilityLevelUpList, 1)
+			for idx = 1, #abilityLevelUpList do
+				if abilityLevelUpList[idx] == talentOrder.name then
+					table.remove(abilityLevelUpList, idx)
+					break
+				end
 			end
 			print(
 				string.format(
@@ -448,9 +451,10 @@ local function LevelUpAbilities()
 			talentOrder.rejected = true
 			print(
 				string.format(
-					"[SHy-TALENT] t=%.0f %s rejected talent=%s level=%d required=%s canUpgrade=%s points=%d attr=%d",
+					"[SHy-TALENT] t=%.0f %s %s talent=%s level=%d required=%s canUpgrade=%s points=%d attr=%d",
 					DotaTime(),
 					(string.gsub(botName, "npc_dota_hero_", "")),
+					talentOrder.points == 0 and "zero-point-refused" or "rejected",
 					talentOrder.name,
 					talentOrder.level,
 					tostring(talentOrder.required),
@@ -459,6 +463,63 @@ local function LevelUpAbilities()
 					talentOrder.attributes
 				)
 			)
+		end
+	end
+	-- In current Dota 2, talents do not share a point with +2 All Stats / ability ranks, so a bot can reach
+	-- level 15 / 20 / 25 with GetAbilityPoints() == 0 while a talent tier is ready to pick. Try any eligible
+	-- talent in the build list even when GetAbilityPoints() == 0 (once per hero level; retried if points > 0
+	-- arrives later). Not in ARDM.
+	if
+		#abilityLevelUpList >= 1
+		and bot:GetAbilityPoints() == 0
+		and level >= 10
+		and GetGameMode() ~= GAMEMODE_ARDM
+		and not Fu.IsTryingtoUseAbility(bot)
+	then
+		local talentList = nil
+		for idx = 1, #abilityLevelUpList do
+			local candidateName = abilityLevelUpList[idx]
+			if candidateName ~= nil and candidateName ~= "special_bonus_attributes" then
+				local candidate = bot:GetAbilityByName(candidateName)
+				if candidate ~= nil and not candidate:IsNull() and candidate:IsTalent() then
+					if candidate:GetLevel() >= 1 then
+						table.remove(abilityLevelUpList, idx)
+						break
+					end
+					talentList = talentList or Fu.Skill.GetTalentList(bot)
+					local talentLevel = Fu.Skill.GetTalentHeroLevel(talentList, candidateName, function(name)
+						local otherTalent = bot:GetAbilityByName(name)
+						return otherTalent ~= nil and otherTalent:GetLevel() >= 1
+					end)
+					if talentLevel ~= nil and level >= talentLevel then
+						local lastOrder = bot.ohaTalentOrder
+						if lastOrder == nil or lastOrder.name ~= candidateName or lastOrder.level ~= level then
+							local attributes = bot:GetAbilityByName("special_bonus_attributes")
+							bot.ohaTalentOrder = {
+								name = candidateName,
+								level = level,
+								time = DotaTime(),
+								talentLevel = talentLevel,
+								firstPick = talentLevel < 27 and botName ~= "npc_dota_hero_meepo",
+								required = candidate:GetHeroLevelRequiredToUpgrade(),
+								canUpgrade = candidate:CanAbilityBeUpgraded(),
+								points = 0,
+								attributes = attributes ~= nil and attributes:GetLevel() or -1,
+							}
+							bot:ActionImmediate_LevelAbility(candidateName)
+						elseif
+							lastOrder.canUpgrade == true
+							and type(lastOrder.required) == "number"
+							and level >= lastOrder.required
+							and DotaTime() > lastOrder.time + 5
+						then
+							lastOrder.time = DotaTime()
+							bot:ActionImmediate_LevelAbility(candidateName)
+						end
+						break
+					end
+				end
+			end
 		end
 	end
 	if #abilityLevelUpList >= 1 and bot:GetAbilityPoints() > 0 then
@@ -598,7 +659,12 @@ local function LevelUpAbilities()
 					table.remove(abilityLevelUpList, 1)
 				elseif level < talentLevel then
 					return
-				elseif lastOrder == nil or lastOrder.name ~= abilityName or lastOrder.level ~= level then
+				elseif
+					lastOrder == nil
+					or lastOrder.name ~= abilityName
+					or lastOrder.level ~= level
+					or lastOrder.points == 0
+				then
 					local attributes = bot:GetAbilityByName("special_bonus_attributes")
 					bot.ohaTalentOrder = {
 						name = abilityName,
@@ -644,24 +710,48 @@ local function LevelUpAbilities()
 				and level >= candidate:GetHeroLevelRequiredToUpgrade()
 		end
 		local function FallbackAbility()
-			local best = nil
+			local bestBasic = nil
+			local bestBuildTalent = nil
+			local bestOtherTalent = nil
+			local bestAttributes = nil
+			local talentList = nil
+			local inBuild = nil
 			for slot = 0, 25 do
 				local candidate = bot:GetAbilityInSlot(slot)
 				if CanLearn(candidate) then
 					if candidate:IsUltimate() then
 						return candidate
 					end
-					if
-						not candidate:IsTalent()
-						and (best == nil or best:IsTalent() or candidate:GetLevel() < best:GetLevel())
-					then
-						best = candidate
-					elseif best == nil then
-						best = candidate
+					local candidateName = candidate:GetName()
+					if candidateName == "special_bonus_attributes" then
+						bestAttributes = bestAttributes or candidate
+					elseif not candidate:IsTalent() then
+						if bestBasic == nil or candidate:GetLevel() < bestBasic:GetLevel() then
+							bestBasic = candidate
+						end
+					else
+						talentList = talentList or Fu.Skill.GetTalentList(bot)
+						local candidateTalentLevel = Fu.Skill.GetTalentHeroLevel(talentList, candidateName, function(name)
+							local otherTalent = bot:GetAbilityByName(name)
+							return otherTalent ~= nil and otherTalent:GetLevel() >= 1
+						end)
+						if candidateTalentLevel == nil or level >= candidateTalentLevel then
+							if inBuild == nil then
+								inBuild = {}
+								for i = 1, #abilityLevelUpList do
+									inBuild[abilityLevelUpList[i]] = true
+								end
+							end
+							if inBuild[candidateName] and bestBuildTalent == nil then
+								bestBuildTalent = candidate
+							elseif bestOtherTalent == nil then
+								bestOtherTalent = candidate
+							end
+						end
 					end
 				end
 			end
-			return best
+			return bestBasic or bestBuildTalent or bestOtherTalent or bestAttributes
 		end
 		-- Every talent a bot learns (#107: the 7.42 first picks are checked from this line).
 		local function LogTalent(learned)
@@ -2823,7 +2913,8 @@ Usage.ConsiderItemDesire["item_black_king_bar"] = function(item)
 		and (Fu.IsGoingOnSomeone(bot) or Fu.IsRetreating(bot))
 	then
 		local closeEnemyCount = Fu.GetEnemyCount(bot, 600)
-		if bot:IsRooted() then
+		-- A root that is only Roshan's bash or throw: BKB does not answer it (dispel.lua).
+		if bot:IsRooted() and not (Dispel ~= nil and Dispel.OnlyRoshanCrowdControl(bot)) then
 			castReason = "解缠绕"
 			return BOT_ACTION_DESIRE_HIGH, bot, castType, castReason
 		end
@@ -4077,6 +4168,11 @@ Usage.ConsiderItemDesire["item_force_staff"] = function(item)
 		end
 	end
 	return BOT_ACTION_DESIRE_NONE
+end
+-- Caduceus (7.42, item_id 1955): upgrades Force Staff (Force Staff + Phylactery + recipe);
+-- active Force pushes 600 units and applies Empower Spell.
+Usage.ConsiderItemDesire["item_caduceus"] = function(item)
+	return Usage.ConsiderItemDesire["item_force_staff"](item)
 end
 Usage.ConsiderItemDesire["item_ghost"] = function(item)
 	local castType = "none"

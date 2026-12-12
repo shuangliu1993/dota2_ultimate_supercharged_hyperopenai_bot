@@ -3,9 +3,11 @@
 --     all ally accross map"): one ping is a request (ASK: the bots check it, bots/lib/systems/human_order_rules.lua,
 --     and may refuse; a bot whose mode is above the request's desire, e.g. a Roshan gather, is busy); the same ping
 --     again within 3s is FORCE NEAR (every bot within 4000 or at that lane goes); a third is FORCE ALL (every bot).
---     A forced order's desire is above the team's own calls and below retreat (Rules.OrderDesire). Under a force a
---     far bot TPs at once when that is clearly faster (TravelFar). `!push top` is FORCE NEAR, `!push top all` FORCE
---     ALL. A force still queues dead, channelling and very low bots; they join when back.
+--     A forced order's desire is above the team's own calls and below a hard retreat (Rules.OrderDesire). Under a
+--     force a far bot TPs at once when that is clearly faster (TravelFar). `!push top` is FORCE NEAR, `!push top all`
+--     FORCE ALL. A force still queues dead, channelling and very low bots; they join when back. One attack ping on
+--     an enemy hero or tower is already force-near for bots near it (Rules.HoldRetreat). A bot in retreat mode does
+--     not take that call; it queues (why=retreat) and joins when the retreat ends.
 --   * Replies ("response 'on my way' only when acknowledging. no reply for 'cant do'"): every bot that goes says what
 --     it does once, "Pushing bot", "Attacking Medusa", "On my way" (game 077; Rules.AckKey), when it starts doing it
 --     (its first obey; game 078); bots that can't go say nothing. Only when nobody goes does one bot say one short
@@ -245,6 +247,26 @@ local function BusyMode(member)
 	return name
 end
 
+-- Retreat mode (or a dodge / rupture while taking hero damage). Not Fu.IsRetreating: that also counts a bot
+-- farming above absolute desire, and an attack call should still take that bot (maintainer, 2026-12-09).
+local function IsRetreatMode(member)
+	if member == nil or member:IsNull() or not member:IsAlive() then
+		return false
+	end
+	local mode = member:GetActiveMode()
+	local desire = member:GetActiveModeDesire() or 0
+	if mode == BOT_MODE_RETREAT and desire > BOT_MODE_DESIRE_MODERATE and member:DistanceFromFountain() > 0 then
+		return true
+	end
+	if mode == BOT_MODE_EVASIVE_MANEUVERS and member:WasRecentlyDamagedByAnyHero(2.0) then
+		return true
+	end
+	if member:HasModifier("modifier_bloodseeker_rupture") and member:WasRecentlyDamagedByAnyHero(2.0) then
+		return true
+	end
+	return false
+end
+
 local function BotState(member)
 	local alive = member:IsAlive()
 	local inFight, losing = false, false
@@ -298,6 +320,7 @@ local function Candidates(loc, laneName)
 			hp = alive and Fu.GetHP(member) or 0,
 			channeling = alive and member:IsChanneling(),
 			onLane = onLane,
+			retreatMode = alive and IsRetreatMode(member) or false,
 		}
 	end
 	return list
@@ -310,6 +333,7 @@ local function ForceFacts(member)
 		state = alive and "ok" or "dead",
 		hp = alive and Fu.GetHP(member) or 0,
 		channeling = alive and member:IsChanneling(),
+		retreatMode = alive and IsRetreatMode(member) or false,
 	}
 end
 
@@ -635,16 +659,8 @@ local function NearestRefuser(decisions, unitById)
 		return nil
 	end
 	-- A bot busy with a team call says that call (game 078: "Going Roshan" for a Roshan gather), with its lane for a
-	-- push or defend (Rules.BusyKey).
-	local key = Rules.BusyKey(nearest.state)
-	if
-		nearest.state == "dead"
-		or nearest.state == "low-hp"
-		or nearest.state == "retreat"
-		or nearest.state == "base"
-	then
-		key = nearest.state
-	end
+	-- push or defend. Any other "Can't now" names the reason (farming, a rune, too far, in a fight).
+	local key = Rules.RefusalKey(nearest.state, nearest.answer)
 	local seconds = nearest.state == "dead" and unitById[nearest.id]:GetRespawnTime() or nil
 	local lane = type(nearest.state) == "string" and nearest.state:match("^busy:%a+%-(%a+)$") or nil
 	return { id = nearest.id, key = key, seconds = seconds, lane = LANE_OF[lane or ""] ~= nil and lane or nil }
@@ -704,8 +720,12 @@ function Orders.Start(kind, via, human, loc, found, tickBot, tier, count, acked)
 		facts.roshanAlive = not Rules.RoshanSurelyDead(Fu.GetRoshanKillTime(), DotaTime(), Fu.IsModeTurbo())
 	end
 	local need = Rules.Need(kind, facts)
-	local obey, queue, ignore, decisions =
-		Rules.PickResponders(kind, cands, need, { lane = lane, now = DotaTime(), tier = tier })
+	local obey, queue, ignore, decisions = Rules.PickResponders(kind, cands, need, {
+		lane = lane,
+		now = DotaTime(),
+		tier = tier,
+		spareRetreat = Rules.HoldRetreat(kind, building ~= nil),
+	})
 	facts.available = Rules.Available(decisions)
 	local checkVerdict, why = Rules.Check(kind, tier, facts)
 	if checkVerdict ~= "go" then
@@ -984,13 +1004,15 @@ local function StartPingOrder(human, ping, tickBot)
 		end
 	end
 	local tier = kind == "danger" and "ask" or Rules.Tier(current.count)
-	-- First ping on an enemy tower / barracks / ancient: force-near so nearby bots push that lane hard
-	-- without needing a second insist ping (desire is also raised in BaseDesire via BUILDING_PUSH_DESIRE).
-	if kind == "push" and found.enemyBuilding ~= nil and tier == "ask" then
+	-- One attack ping on an enemy hero, or on an enemy tower / barracks / ancient, is force-near: nearby bots
+	-- take it at high priority without a second insist. A third ping is still force-all. Desire stays under a
+	-- hard retreat and a dodge (Rules.OrderDesire, YieldToDodge). A bot already retreating is not taken.
+	local attackCall = Rules.HoldRetreat(kind, found.enemyBuilding ~= nil)
+	if attackCall and tier == "ask" then
 		tier = "force-near"
 	end
 	local acked = nil
-	if current.count >= 2 or (kind == "push" and found.enemyBuilding ~= nil) then
+	if current.count >= 2 or attackCall then
 		-- The order is forced now: a reason not said yet is dropped, and the bots that already said their line for
 		-- this chain don't say it again.
 		DropRefusals()
@@ -1083,7 +1105,9 @@ local function KeepOrder()
 		if entry.state == "queue" then
 			local join = false
 			if order.tier ~= "ask" and entry.why ~= "in-fight" then
-				join = Rules.ForceRejoin(entry.why, ForceFacts(entry.unit))
+				join = Rules.ForceRejoin(entry.why, ForceFacts(entry.unit), {
+					spareRetreat = Rules.HoldRetreat(order.kind, order.building ~= nil),
+				})
 			else
 				local botState = BotState(entry.unit)
 				if botState == "ok" then
@@ -1234,14 +1258,17 @@ function Orders.ForBot(bot)
 	if entry == nil or DangerFor(bot) ~= nil then
 		return nil
 	end
-	-- A forced bot that dies or drops under FORCE_MIN_HP queues again and rejoins when it is back (KeepOrder); a
-	-- retreat does not end its part (its own desire decides which mode runs meanwhile).
+	-- A forced bot that dies or drops under FORCE_MIN_HP queues again and rejoins when it is back (KeepOrder).
+	-- An attack call also queues a bot that has entered retreat mode (why=retreat); other forced orders leave
+	-- that to the retreat desire (Rules.OrderDesire yields at 0.9 and above).
 	if order.tier ~= "ask" then
 		local why = nil
 		if not bot:IsAlive() then
 			why = "dead"
 		elseif Fu.GetHP(bot) < Rules.FORCE_MIN_HP then
 			why = "low-hp"
+		elseif Rules.HoldRetreat(order.kind, order.building ~= nil) and IsRetreatMode(bot) then
+			why = "retreat"
 		end
 		if why ~= nil then
 			entry.state, entry.why = "queue", why
@@ -1635,6 +1662,20 @@ function Orders.FarmThink(bot)
 	return false
 end
 
+-- Attack-mode desire for a forced focus / gank this bot is still on (ForBot has dropped a retreating bot).
+-- Nil for a request, a push, or a bot that is not obeying. The attack override returns this when the target
+-- is already in reach, so a dive check cannot drop the human's attack call.
+function Orders.AttackCallDesire(bot)
+	local order = Orders.ForBot(bot)
+	if order == nil or order.tier == "ask" then
+		return nil
+	end
+	if order.kind ~= "focus" and order.kind ~= "gank" then
+		return nil
+	end
+	return Desire(bot, order)
+end
+
 -- The attack override: the ordered focus target when this bot can reach it within ~2s, else nil.
 function Orders.FocusTarget(bot, attackRange)
 	local order, entry = Orders.ForBot(bot)
@@ -1711,11 +1752,6 @@ function Orders.AssembleDesire(bot)
 		end
 		return Desire(bot, order)
 	end
-	-- A bot fighting there switches through the attack mode (FocusTarget, with its spells) and is not pulled out of
-	-- its fight; this mode only brings the bots that are not fighting.
-	if (kind == "focus" or kind == "chase") and InFight(bot) then
-		return nil
-	end
 	if TARGET_KINDS[kind] then
 		local target = TargetOf(order)
 		local stopWhy = ChaseStopWhy(bot, order, target)
@@ -1723,14 +1759,18 @@ function Orders.AssembleDesire(bot)
 			LeaveOrder(order, entry, stopWhy)
 			return nil
 		end
-		-- Already fighting it in the attack mode (with this target, FocusTarget): a lower desire keeps the attack mode,
-		-- which casts the hero's spells; the assemble mode walks to the target and hits it otherwise.
-		if
-			target ~= nil
-			and bot:GetActiveMode() == BOT_MODE_ATTACK
-			and GetUnitToUnitDistance(bot, target) <= bot:GetAttackRange() + bot:GetCurrentMovementSpeed() * 2
-		then
+		local reach = (bot:GetAttackRange() or 150) + bot:GetCurrentMovementSpeed() * 2
+		local close = target ~= nil and GetUnitToUnitDistance(bot, target) <= reach
+		-- In reach of a hero the attack mode can hit, that mode takes the fight (its spells) and this one
+		-- steps back. Farther out, a forced attack call still walks there, including through another fight.
+		local forcedAttack = order.tier ~= "ask" and (kind == "focus" or kind == "gank")
+		local attackOwns = bot:GetActiveMode() == BOT_MODE_ATTACK
+			or (close and forcedAttack and Fu.CanBeAttacked(target) and target:CanBeSeen())
+		if close and attackOwns then
 			return 0.4
+		end
+		if (kind == "focus" or kind == "chase") and InFight(bot) and not forcedAttack then
+			return nil
 		end
 	end
 	return Desire(bot, order)

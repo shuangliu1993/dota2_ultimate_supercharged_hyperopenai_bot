@@ -135,6 +135,9 @@ local heroPositions = {
 	[HeroName.Zeus] = { 5, 43, 22, 94, 57 },
 	[HeroName.Kez] = { 46, 51, 5, 3, 3 },
 	[HeroName.Largo] = { 5, 25, 48, 55, 54 },
+	-- Bex & Bogg (2026-12-09): no Dotabuff role table yet. Valve's roles are support, disabler and
+	-- initiator; early reports place her mid, offlane and position 4.
+	[HeroName.Bex] = { 8, 55, 70, 72, 40 },
 }
 function M.GetHeroPositions()
 	return heroPositions

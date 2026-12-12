@@ -488,7 +488,7 @@ local function assignLanes()
 	if GetTeam() == TEAM_RADIANT and not radiantLanesSet then
 		for slot, _ in pairs(GetTeamPlayers(TEAM_RADIANT)) do
 			local role = Role.RoleAssignment["TEAM_RADIANT"][slot]
-			laneAssignments.TEAM_RADIANT[slot] = radiantDefaultLanes[role]
+			laneAssignments.TEAM_RADIANT[slot] = radiantRoleLanes[role]
 		end
 		radiantLanesSet = true
 	elseif GetTeam() == TEAM_DIRE and not direLanesSet then
@@ -496,7 +496,7 @@ local function assignLanes()
 		for slot, playerId in pairs(GetTeamPlayers(TEAM_DIRE)) do
 			local role = Role.RoleAssignment["TEAM_DIRE"][slot]
 			if not IsPlayerBot(playerId) then
-				laneAssignments.TEAM_DIRE[laneSlot] = direDefaultLanes[role]
+				laneAssignments.TEAM_DIRE[laneSlot] = direRoleLanes[role]
 				direLaneSlot[slot] = laneSlot
 				laneSlot = laneSlot + 1
 			end
@@ -504,7 +504,7 @@ local function assignLanes()
 		for slot, playerId in pairs(GetTeamPlayers(TEAM_DIRE)) do
 			local role = Role.RoleAssignment["TEAM_DIRE"][slot]
 			if IsPlayerBot(playerId) then
-				laneAssignments.TEAM_DIRE[laneSlot] = direDefaultLanes[role]
+				laneAssignments.TEAM_DIRE[laneSlot] = direRoleLanes[role]
 				direLaneSlot[slot] = laneSlot
 				laneSlot = laneSlot + 1
 			end

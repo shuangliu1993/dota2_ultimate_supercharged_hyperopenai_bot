@@ -15,6 +15,7 @@ Skill["sAllyUnitAbilityIndex"] = {
 	["dazzle_shadow_wave"] = true,
 	["ogre_magi_bloodlust"] = true,
 	["lich_frost_shield"] = true,
+	["bex_eldritch_grasp"] = true,
 }
 Skill["sProjectileAbilityIndex"] = {
 	["chaos_knight_chaos_bolt"] = true,

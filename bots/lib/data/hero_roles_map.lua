@@ -1641,6 +1641,21 @@ HeroRoles.HeroRolesMap = {
 		ranged = 0,
 		healer = 0,
 	},
+	-- Datafeed hero_id 150 role_levels: carry, support, nuker, disabler, jungler, durable, escape, pusher, initiator.
+	-- attack_capability 2, attack_range 600.
+	[HeroName.Bex] = {
+		carry = 0,
+		disabler = 2,
+		durable = 1,
+		escape = 0,
+		initiator = 2,
+		jungler = 0,
+		nuker = 0,
+		support = 2,
+		pusher = 1,
+		ranged = 1,
+		healer = 0,
+	},
 }
 HeroRoles.InvisHeroes = {
 	[HeroName.PhantomAssassin] = 1,

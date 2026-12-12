@@ -76,7 +76,16 @@ function NeutralItems:RemoveEnhancement(m)
 		end
 	end
 end
-function NeutralItems:GetRandomEnhancementByTier(e)
+local heroEnhancementPrefs = {
+	-- Cast range first (Keen-Eyed T2-T4 +100/120, Boundless T5 +275), then debuff/spell amp (Timeless) / Mystical.
+	["npc_dota_hero_bex"] = {
+		"item_enhancement_boundless",
+		"item_enhancement_keen_eyed",
+		"item_enhancement_timeless",
+		"item_enhancement_mystical",
+	},
+}
+function NeutralItems:GetRandomEnhancementByTier(e, h)
 	local r = {}
 	for g, s in ipairs(a.enhancements) do
 		if s.tier == e then
@@ -86,6 +95,18 @@ function NeutralItems:GetRandomEnhancementByTier(e)
 	if #r == 0 then
 		return nil
 	end
+	if h ~= nil and h.GetUnitName ~= nil then
+		local prefs = heroEnhancementPrefs[h:GetUnitName()]
+		if prefs ~= nil then
+			for _, prefName in ipairs(prefs) do
+				for _, candidate in ipairs(r) do
+					if candidate.name == prefName then
+						return candidate
+					end
+				end
+			end
+		end
+	end
 	return r[math.random(#r)]
 end
 function NeutralItems:CreateAndInsert(h, t, e)
@@ -93,7 +114,7 @@ function NeutralItems:CreateAndInsert(h, t, e)
 		local n = CreateItem(t, h, h)
 		n:SetPurchaseTime(0)
 		h:AddItem(n)
-		local u = NeutralItems:GetRandomEnhancementByTier(e)
+		local u = NeutralItems:GetRandomEnhancementByTier(e, h)
 		if u then
 			local v = CreateItem(u.name, h, h)
 			v:SetPurchaseTime(0)
@@ -235,7 +256,14 @@ function NeutralItems:GetBotDesireForItem(h, n)
 	end
 	local L = n.roles[h.stats.role]
 	local M = n.tier * 10
-	return K + L + M
+	local bonus = 0
+	if h.GetUnitName ~= nil and h:GetUnitName() == "npc_dota_hero_bex" then
+		-- Dezun Bloodrite gives +20% AoE bonus (datafeed 7.42).
+		if n.name == "item_dezun_bloodrite" then
+			bonus = 10
+		end
+	end
+	return K + L + M + bonus
 end
 function NeutralItems:DoesBotPreferItem(h, n)
 	local N

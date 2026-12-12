@@ -16,7 +16,12 @@ if AttackOverride ~= nil then
 		if ShouldSkipBotThink(bot) then
 			return 0
 		end
-		return math.min(AttackOverride.GetDesire(), BOT_MODE_DESIRE_ABSOLUTE)
+		local desire = AttackOverride.GetDesire()
+		-- A Madness finish is a short kill window. The usual cap would lose to a rune or an outpost.
+		if bot._bexMadCommitFrame == GameTime() then
+			return desire
+		end
+		return math.min(desire, BOT_MODE_DESIRE_ABSOLUTE)
 	end
 	function Think()
 		if ShouldSkipBotThink(bot) then

@@ -10,6 +10,9 @@
 -- `!push top all` FORCE ALL. A ping is read by what is under it, whatever its type (game 075: a ping clicked on a
 -- tower or a hero arrives as a non-normal ping); only a non-normal ping on empty ground or fog is the X-ping
 -- "danger, back off" (never forced).
+-- An attack ping on an enemy hero, or on an enemy tower / barracks / ancient, is force-near on the first ping
+-- (maintainer, 2026-12-09: follow a reasonable attack command; nearby bots put it above farm and the team's own
+-- calls). A bot already retreating does not take that call: it queues and joins when the retreat ends.
 local Rules = {}
 
 -- The same spot (or the same target) pinged again within this many seconds, this close, is an insist: the next tier.
@@ -458,10 +461,19 @@ function Rules.Answer(kind, state, atLane)
 	return "ignore"
 end
 
+-- An attack call: a ping or chat order on an enemy hero (`focus` / `gank`), or a push onto an enemy tower,
+-- barracks or ancient (`enemyBuilding`). Nearby bots take it at forced desire. A bot already in retreat mode
+-- does not (`opts.spareRetreat` on ForceAnswer): it queues and joins when the retreat ends.
+function Rules.HoldRetreat(kind, enemyBuilding)
+	return kind == "focus" or kind == "gank" or (kind == "push" and enemyBuilding == true)
+end
+
 -- What a bot does with a forced order: "obey", or "queue" and why (it joins later): dead (on respawn), channel (a
--- TP in progress: when it ends) or low-hp (under FORCE_MIN_HP: once back at FORCE_REJOIN_HP). A fight, a retreat or
--- holding the base does not stop a forced bot. `c`: { state =, hp =, channeling = }.
-function Rules.ForceAnswer(c)
+-- TP in progress: when it ends) or low-hp (under FORCE_MIN_HP: once back at FORCE_REJOIN_HP). A fight or
+-- holding the base does not stop a forced bot. A retreat does not either, except an attack call
+-- (`opts.spareRetreat`, with `c.retreatMode`): that bot queues as why=retreat. `c`: { state =, hp =,
+-- channeling =, retreatMode = }. `opts`: { spareRetreat = } or nil.
+function Rules.ForceAnswer(c, opts)
 	if c.state == "dead" then
 		return "queue", "dead"
 	end
@@ -471,13 +483,17 @@ function Rules.ForceAnswer(c)
 	if (c.hp or 1) < Rules.FORCE_MIN_HP then
 		return "queue", "low-hp"
 	end
+	if type(opts) == "table" and opts.spareRetreat and c.retreatMode then
+		return "queue", "retreat"
+	end
 	return "obey"
 end
 
--- May a bot queued for a forced order (`why`: dead / channel / low-hp) join it now? `c`: { state =, hp =,
--- channeling = } now.
-function Rules.ForceRejoin(why, c)
-	if Rules.ForceAnswer(c) ~= "obey" then
+-- May a bot queued for a forced order (`why`: dead / channel / low-hp / retreat) join it now? `c`: { state =,
+-- hp =, channeling =, retreatMode = } now. `opts` is the same table ForceAnswer uses (spareRetreat for an
+-- attack call, so a bot queued for retreat stays out until retreatMode is clear).
+function Rules.ForceRejoin(why, c, opts)
+	if Rules.ForceAnswer(c, opts) ~= "obey" then
 		return false
 	end
 	return why ~= "low-hp" or (c.hp or 1) >= Rules.FORCE_REJOIN_HP
@@ -495,7 +511,8 @@ end
 -- farther than FAR_SUPPORT from a push, are not asked either ("far").
 -- Force near: every bot within FORCE_NEAR_RADIUS or at / on the ordered lane; force all: every bot. Both ignore
 -- `need` (a camp still takes one bot), MaxDistance and the far-support rule, and the bot's state (Rules.ForceAnswer:
--- only dead, channelling and very low bots queue). A dead bot is not near anything: force near leaves it out.
+-- only dead, channelling and very low bots queue). An attack call sets spareRetreat, so a bot in retreat mode
+-- queues too (why=retreat) and joins when that ends. A dead bot is not near anything: force near leaves it out.
 -- Returns obey (list of ids), queue (ids), ignore (list of { id =, why = }) and every candidate's answer in the
 -- order of preference: { id =, state =, dist =, answer = obey | queue | ignore | far | spare (free, not needed) |
 -- wait (fighting, not needed), why = (queue: why it waits) }.
@@ -549,7 +566,7 @@ function Rules.PickResponders(kind, cands, need, ctx)
 			if c.state == "dead" and tier ~= "force-all" then
 				answer = "far"
 			elseif forcedIn(c) then
-				answer, why = Rules.ForceAnswer(c)
+				answer, why = Rules.ForceAnswer(c, { spareRetreat = ctx.spareRetreat == true })
 			else
 				answer = "far"
 			end
@@ -668,7 +685,7 @@ end
 -- (Rules.ShouldAck, at its first obey; game 078, 24:11: Largo said "Clearing the camp" when picked, a Roshan gather
 -- took him and he never went), so an order that goes plans no line here. Only when nobody goes at all (verdict refuse)
 -- one bot says one short reason, if Rules.RefusalAllowed: the check's reason, or with nobody free the nearest bot's own
--- (`refuser`: { id =, key =, seconds =, lane = } or nil: "busy"). The reason waits INSIST_SECONDS (`delay`) so a
+-- (`refuser`: { id =, key =, seconds =, lane = } or nil: "nobody"). The reason waits INSIST_SECONDS (`delay`) so a
 -- repeated ping that forces the order drops it. A danger ping, or an order everyone joins later (verdict queue): no
 -- reply. `opts`: { now =, lastRefusalAt = }. Returns a list of { id =, key =, seconds =, lane =, delay = } (said
 -- REPLY_GAP_SECONDS apart); id nil: the bot that read the order says it.
@@ -693,7 +710,7 @@ function Rules.ReplyPlan(kind, verdict, why, refuser, opts)
 			delay = Rules.INSIST_SECONDS,
 		}
 	else
-		plan[1] = { key = "busy", delay = Rules.INSIST_SECONDS }
+		plan[1] = { key = "nobody", delay = Rules.INSIST_SECONDS }
 	end
 	return plan
 end
@@ -705,11 +722,55 @@ function Rules.ShouldAck(kind, acked, id)
 end
 
 -- The reason a busy bot gives when nobody goes (a refusal key, not the ack line of the same words, so the team's
--- refusal limit and the insist drop apply): its mode's line, else "busy" ("Can't now").
-Rules.BUSY_KEYS = { roshan = "busy-roshan", push = "busy-push", defend = "busy-defend" }
+-- refusal limit and the insist drop apply). Roshan, push and defend name that call. Every other busy mode says
+-- "Can't now" plus what it is doing (farming, laning, a rune, ...). A push or defend keeps only the first word
+-- (`busy:push-top` → push) unless the whole mode has its own key (`busy:team-roam`, `busy:ally-defend`).
+Rules.BUSY_KEYS = {
+	roshan = "busy-roshan",
+	push = "busy-push",
+	defend = "busy-defend",
+	farm = "busy-farm",
+	laning = "busy-laning",
+	rune = "busy-rune",
+	ward = "busy-ward",
+	item = "busy-item",
+	outpost = "busy-outpost",
+	roam = "busy-roam",
+	["team-roam"] = "busy-roam",
+	["ally-defend"] = "busy-ally",
+	shop = "busy-shop",
+	assemble = "busy-assemble",
+}
 function Rules.BusyKey(state)
-	local mode = type(state) == "string" and state:match("^busy:(%a+)") or nil
-	return mode ~= nil and Rules.BUSY_KEYS[mode] or "busy"
+	local mode = type(state) == "string" and state:match("^busy:([%a%-]+)") or nil
+	if mode == nil then
+		return "busy"
+	end
+	if Rules.BUSY_KEYS[mode] ~= nil then
+		return Rules.BUSY_KEYS[mode]
+	end
+	local head = mode:match("^(%a+)")
+	return (head ~= nil and Rules.BUSY_KEYS[head]) or "busy"
+end
+
+-- The refusal key for the nearest bot that cannot go. Dead, low, retreat and base already name themselves.
+-- A fight says so. A known busy mode says what it is doing. Anyone else who is simply out of range says they
+-- are too far. Anything left is the bare "Can't now".
+function Rules.RefusalKey(state, answer)
+	if state == "dead" or state == "low-hp" or state == "retreat" or state == "base" then
+		return state
+	end
+	if state == "fight" or state == "losing" then
+		return "in-fight"
+	end
+	local busy = Rules.BusyKey(state)
+	if busy ~= "busy" then
+		return busy
+	end
+	if answer == "far" then
+		return "too-far"
+	end
+	return "busy"
 end
 
 -- What a bot that goes says (maintainer, game 077: "instead of generic 'on my way', change to 'pushing bot', 'on my

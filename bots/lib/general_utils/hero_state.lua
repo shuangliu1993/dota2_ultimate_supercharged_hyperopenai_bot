@@ -412,6 +412,122 @@ local function installHeroState(Fu)
 		end
 		return 0
 	end
+	-- Mouth of Madness (datafeed hero_id 150, bex_madness): max_madness 100. A hero at 100 is driven
+	-- Mad and attacks its own allies. Stacks sit on the debuff; Mask of Madness is a different modifier.
+	function Fu.BexMadnessStacks(unit)
+		if not Fu.IsUnitValid(unit) then
+			return 0
+		end
+		local now = GameTime()
+		if unit._bexMadnessRead == now then
+			return unit._bexMadnessStacks or 0
+		end
+		local best = 0
+		local modifierCount = unit:NumModifiers()
+		for i = 0, modifierCount do
+			local name = unit:GetModifierName(i)
+			if
+				type(name) == "string"
+				and string.find(name, "madness", 1, true) ~= nil
+				and string.find(name, "mask_of_madness", 1, true) == nil
+			then
+				local stacks = unit:GetModifierStackCount(i) or 0
+				if stacks > best then
+					best = stacks
+				end
+			end
+		end
+		unit._bexMadnessRead = now
+		unit._bexMadnessStacks = best
+		return best
+	end
+	-- Above 80, one more spell finishes the stacks (attacks add 5, datafeed bex_madness madness_on_hit,
+	-- and the debuff only lasts 2.5s). No ready spell: do not dive, the stacks fall off first.
+	function Fu.BexMadnessSpellReady(bot)
+		if not Fu.IsUnitValid(bot) then
+			return false
+		end
+		local engorge = bot:GetAbilityByName("bex_engorge")
+		-- Engorge stays hidden until The Howling Mass is rolling, and the chew applies Madness on its own.
+		if engorge ~= nil and not engorge:IsNull() and not engorge:IsHidden() then
+			return true
+		end
+		if bot:IsSilenced() or bot:IsHexed() or bot:IsStunned() or bot:IsNightmared() then
+			return false
+		end
+		local names = {
+			"bex_cosmic_horrors",
+			"bex_eldritch_grasp",
+			"bex_shriek",
+			"bex_howling_mass",
+			"bex_tendril",
+		}
+		for i = 1, #names do
+			local ability = bot:GetAbilityByName(names[i])
+			if
+				ability ~= nil
+				and not ability:IsNull()
+				and not ability:IsHidden()
+				and ability:IsFullyCastable()
+			then
+				return true
+			end
+		end
+		return false
+	end
+	-- The enemy to walk onto. Nil when nothing is over 80, every Madness spell is on cooldown, or the
+	-- target is in their fountain or debuff immune (new stacks would not land).
+	function Fu.BexMadnessCommit(bot)
+		if not Fu.IsUnitValid(bot) or bot:GetUnitName() ~= "npc_dota_hero_bex" then
+			return nil, 0
+		end
+		local now = GameTime()
+		if bot._bexMadFrame == now then
+			return bot._bexMadTarget, bot._bexMadStacks or 0
+		end
+		bot._bexMadFrame = now
+		bot._bexMadTarget = nil
+		bot._bexMadStacks = 0
+		if not Fu.BexMadnessSpellReady(bot) then
+			return nil, 0
+		end
+		local best, bestStacks, bestDist = nil, 0, 99999
+		for _, enemy in pairs(bot:GetNearbyHeroes(1200, true, BOT_MODE_NONE) or {}) do
+			if
+				Fu.IsValidHero(enemy)
+				and not Fu.IsSuspiciousIllusion(enemy)
+				and not enemy:IsMagicImmune()
+				and enemy:DistanceFromFountain() > 1000
+				and not enemy:HasModifier("modifier_necrolyte_reapers_scythe")
+			then
+				local stacks = Fu.BexMadnessStacks(enemy)
+				if stacks > 80 then
+					local dist = GetUnitToUnitDistance(bot, enemy)
+					if stacks > bestStacks or (stacks == bestStacks and dist < bestDist) then
+						best, bestStacks, bestDist = enemy, stacks, dist
+					end
+				end
+			end
+		end
+		if best == nil then
+			return nil, 0
+		end
+		bot._bexMadTarget = best
+		bot._bexMadStacks = bestStacks
+		if DotaTime() >= (bot._bexMadnessLogAt or -999) then
+			bot._bexMadnessLogAt = DotaTime() + 4
+			pcall(
+				print,
+				string.format(
+					"[SHy-BEX] t=%.0f bex madness-commit target=%s stacks=%d",
+					DotaTime(),
+					(string.gsub(best:GetUnitName(), "npc_dota_hero_", "")),
+					bestStacks
+				)
+			)
+		end
+		return best, bestStacks
+	end
 	function Fu.GetUniqueModifierCount(unit, modifierName)
 		if not Fu.IsUnitValid(unit) then
 			return 0

@@ -87,6 +87,7 @@ local b = {
 	{ name = "item_enhancement_mystical", tier = 4, roles = { 1, 1, 1, 1, 1 }, realName = "Mystical Enhancement" },
 	{ name = "item_enhancement_keen_eyed", tier = 4, roles = { 1, 1, 1, 1, 2 }, realName = "Keen Eyed Enhancement" },
 	{ name = "item_enhancement_titanic", tier = 4, roles = { 1, 1, 1, 1, 1 }, realName = "Titanic Enhancement" },
+	{ name = "item_enhancement_boundless", tier = 5, roles = { 1, 1, 1, 1, 1 }, realName = "Boundless Enhancement" },
 	{ name = "item_enhancement_timeless", tier = 5, roles = { 1, 1, 1, 1, 1 }, realName = "Timeless Enhancement" },
 	{ name = "item_enhancement_evolved", tier = 5, roles = { 1, 1, 1, 1, 1 }, realName = "Evolved Enhancement" },
 	{ name = "item_enhancement_fleetfooted", tier = 5, roles = { 1, 1, 1, 1, 1 }, realName = "Fleetfooted Enhancement" },

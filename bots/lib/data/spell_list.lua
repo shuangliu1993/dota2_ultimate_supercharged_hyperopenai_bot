@@ -52,6 +52,14 @@ SpellList["spells"] = {
 		["batrider_firefly"] = { weight = 0.9 },
 		["batrider_flaming_lasso"] = { weight = 0.1 },
 	},
+	["npc_dota_hero_bex"] = {
+		["bex_cosmic_horrors"] = { weight = 0.7 },
+		["bex_eldritch_grasp"] = { weight = 0.6 },
+		["bex_shriek"] = { weight = 0.5 },
+		["bex_tendril"] = { weight = 0.4 },
+		["bex_howling_mass"] = { weight = 0.2 },
+		["bex_engorge"] = { weight = 0.8 },
+	},
 	["npc_dota_hero_beastmaster"] = {
 		["beastmaster_wild_axes"] = { weight = 0.4 },
 		["beastmaster_summon_razorback"] = { weight = 1 },

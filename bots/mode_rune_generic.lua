@@ -217,6 +217,12 @@ local function ActTag(action)
 	if action == BOT_ACTION_TYPE_PICK_UP_RUNE then
 		return "pickup"
 	end
+	if action == BOT_ACTION_TYPE_PICK_UP_ITEM then
+		return "pickup-item"
+	end
+	if action == BOT_ACTION_TYPE_INTERACT then
+		return "interact"
+	end
 	if action == BOT_ACTION_TYPE_USE_ABILITY then
 		return "ability"
 	end
@@ -498,7 +504,7 @@ function RuneMode.WaterWalk()
 			bot._waterWalk = nil
 			return nil
 		end
-		if GetUnitToLocationDistance(bot, waterWalk.loc) <= 200 then
+		if GetUnitToLocationDistance(bot, waterWalk.loc) <= RuneRules.ON_SPOT then
 			return now < waterWalk.t0 and "hold" or "near"
 		end
 		return "walk"
@@ -790,11 +796,11 @@ end
 -- Stops for the rest of the game after its first worked=no (game 063: worked=no in all 4 tries, 0:01-4:19), so the
 -- probe doesn't keep the item mode off the spot for 1.5s every spawn.
 local RIVER_PICKUP_TRY_DESIRE = 0.92
-function RuneMode.RiverPickupTry(id, spawn)
+function RuneMode.RiverPickupTry(id, spawn, holdItemMode)
 	bot._riverPickupTried = bot._riverPickupTried or {}
 	local key = spawn .. ":" .. id
 	if
-		bot._riverPickupNo
+		(holdItemMode ~= false and bot._riverPickupNo)
 		or bot._riverPickupTried[key]
 		or bot._riverPickup ~= nil
 		or GetRuneStatus(id) ~= RUNE_STATUS_AVAILABLE
@@ -809,6 +815,7 @@ function RuneMode.RiverPickupTry(id, spawn)
 		gold = bot:GetGold(),
 		type = okT and runeType or nil,
 		mode = bot:GetActiveMode(),
+		holdItemMode = holdItemMode ~= false,
 		itemMode = false,
 		others = false,
 	}
@@ -847,7 +854,7 @@ function RuneMode.RiverPickupCheck()
 	bot._riverPickup = nil
 	local gone = RawGetRuneStatus(pickup.id) ~= RUNE_STATUS_AVAILABLE
 	local worked = not gone and "no" or (pickup.itemMode or pickup.others) and "unsure" or "yes"
-	if worked == "no" then
+	if worked == "no" and pickup.holdItemMode then
 		bot._riverPickupNo = true
 	end
 	pcall(
@@ -1103,6 +1110,21 @@ end
 function GetDesire()
 	pcall(RuneMode.RuneWatch)
 	pcall(RuneMode.RiverPickupCheck)
+	if bot:GetActiveMode() == BOT_MODE_ITEM and DotaTime() >= (bot._itemModeLogAt or -1e9) + 3 then
+		bot._itemModeLogAt = DotaTime()
+		pcall(
+			print,
+			string.format(
+				"[SHy-RUNE] t=%.1f %s item-mode des=%.2f act=%s p1=%d p2=%d",
+				DotaTime(),
+				HeroTag(),
+				bot:GetActiveModeDesire() or 0,
+				ActTag(bot:GetCurrentActionType()),
+				GetUnitToLocationDistance(bot, GetRuneSpawnLocation(RUNE_POWERUP_1)),
+				GetUnitToLocationDistance(bot, GetRuneSpawnLocation(RUNE_POWERUP_2))
+			)
+		)
+	end
 	if bot._goldCycle ~= nil and DotaTime() < 15 then
 		runeWhy = "river-gold-test"
 		return BOT_MODE_DESIRE_ABSOLUTE + 0.05
@@ -1113,9 +1135,15 @@ function GetDesire()
 		return 0
 	end
 	-- The pick-up try (RuneMode.RiverPickupTry): hold rune mode above the item mode for its 1.5s, unless a hero hits
-	-- the bot or an enemy hero is at the spot.
+	-- the bot or an enemy hero is at the spot. Non-blocking probes (holdItemMode == false, e.g. 0:00 river bounties)
+	-- do not raise desire so Valve's item mode is never held off the spot.
 	local pickup = bot._riverPickup
-	if pickup ~= nil and DotaTime() < pickup.at + 1.5 and GetRuneStatus(pickup.id) == RUNE_STATUS_AVAILABLE then
+	if
+		pickup ~= nil
+		and pickup.holdItemMode
+		and DotaTime() < pickup.at + 1.5
+		and GetRuneStatus(pickup.id) == RUNE_STATUS_AVAILABLE
+	then
 		local spot = GetRuneSpawnLocation(pickup.id)
 		if
 			GetUnitToLocationDistance(bot, spot) <= 300
@@ -1270,21 +1298,26 @@ function GetDesireRaw()
 				SpawnHoldEnd("empty")
 				return give(BOT_MODE_DESIRE_NONE, "water-empty")
 			end
-			if sinceSpawn <= 5 and spotDist <= 300 then
+			if sinceSpawn <= 8 and spotDist <= 300 then
 				SpawnHoldEnd("on-spot")
+				-- At 0:00, laning desire is only ~0.27 (match 9132269767), so 0.35 (0.38 active) already beats
+				-- laning without blocking Valve's BOT_MODE_ITEM if it bids < 0.66. At 2:00/4:00 laning is 0.56,
+				-- so keep 0.60 there.
+				local stayDesire = bot._waterWalk.t0 == 0 and RIVER_HOLD_DESIRE or 0.6
 				if bot._waterStayLogged ~= bot._waterWalk.t0 then
 					bot._waterStayLogged = bot._waterWalk.t0
 					pcall(
 						print,
 						string.format(
-							"[SHy-RUNE] t=%.0f %s water-stay spot=%d for=5s",
+							"[SHy-RUNE] t=%.0f %s water-stay spot=%d for=8s des=%.2f",
 							DotaTime(),
 							(string.gsub(bot:GetUnitName(), "npc_dota_hero_", "")),
-							bot._waterWalk.id
+							bot._waterWalk.id,
+							stayDesire
 						)
 					)
 				end
-				return give(0.6, "river-item-stay")
+				return give(stayDesire, "river-item-stay")
 			end
 			if spawnHold then
 				SpawnHoldStart(bot._waterWalk, spotDist)
@@ -1303,8 +1336,10 @@ function GetDesireRaw()
 	do
 		local okR, returnState = pcall(RuneMode.RiverBountyReturn)
 		if okR and returnState ~= nil and bot._riverReturn ~= nil then
+			local holdDesire = (bot._riverReturn.spawn == 0 and DotaTime() < 30) and RIVER_HOLD_DESIRE
+				or RIVER_RETURN_HOLD_DESIRE
 			return give(
-				returnState == "near" and RIVER_RETURN_HOLD_DESIRE or RIVER_RETURN_WALK_DESIRE,
+				returnState == "near" and holdDesire or RIVER_RETURN_WALK_DESIRE,
 				"river-bounty-return-" .. returnState
 			)
 		end
@@ -1434,8 +1469,18 @@ function GetDesireRaw()
 						runeInfo.type = GetRuneType(id)
 						-- No enemy hero near: above a walking push or defend (0.95). Game 048 18:10: Night
 						-- Stalker walked past the top jungle bounty 885 away on a push (passing gave 0.75).
+						-- Stay below Valve's item mode (0.90) during laning and on untyped (-1) leftover runes
+						-- so Valve's item mode can collect 0:00 river bounties / water runes / leftovers.
 						local passDesire = mine <= 600 and BOT_MODE_DESIRE_VERYHIGH or BOT_MODE_DESIRE_HIGH
-						if #(Fu.GetNearbyHeroes(bot, 1200, true, BOT_MODE_NONE) or {}) == 0 then
+						local rType = runeInfo.type
+						local typedRune = rType ~= nil
+							and rType ~= -1
+							and not (RUNE_INVALID ~= nil and rType == RUNE_INVALID)
+						if
+							not Fu.IsInLaningPhase()
+							and typedRune
+							and #(Fu.GetNearbyHeroes(bot, 1200, true, BOT_MODE_NONE) or {}) == 0
+						then
 							passDesire = math.max(passDesire, 0.97)
 						end
 						return give(passDesire, IsRiverRune(id) and "power-passing" or "bounty-passing")
@@ -1485,12 +1530,26 @@ function GetDesireRaw()
 			-- 2:00 and 4:00 river runes are the mid's. A sidelaner who camped the
 			-- 0:00 gold stays through the water spawn and picks up both.
 			if runeStatus == RUNE_STATUS_AVAILABLE or runeStatus == RUNE_STATUS_UNKNOWN then
+				local holdId = bot.rune.normal.location
+				local holdMin = math.floor(DotaTime() / 60)
+				local holdSec = DotaTime() % 60
+				local unknownStale = false
+				if runeStatus == RUNE_STATUS_UNKNOWN then
+					if IsRiverRune(holdId) then
+						unknownStale = not (holdMin % 2 == 1 and holdSec >= 53 or holdMin % 2 == 0 and holdSec <= 10)
+					else
+						unknownStale = DotaTime() < 3 * 60 + 50
+							or not (holdMin % 4 == 0 and holdSec <= 15 or holdMin % 4 == 3 and holdSec > 45)
+					end
+				end
 				-- A skipped rune too: game 021, 1:28-2:26, Medusa stayed by the top river spot on
 				-- "laning-close" with the horn gold there given up as unpickable (skipped).
 				if
-					RuneMode.SidelaneSkipsRiver(bot.rune.normal.location, here)
-					or RuneMode.SkipSecondLaningRune(bot.rune.normal.location)
-					or RuneMode.RuneSkipped(bot.rune.normal.location)
+					unknownStale
+					or RuneMode.SidelaneSkipsRiver(holdId, here)
+					or RuneMode.SkipSecondLaningRune(holdId)
+					or RuneMode.RuneSkipped(holdId)
+					or RuneMode.IsEnemyPickRune(holdId)
 				then
 					-- fall through and let lane desire win
 				elseif runeStatus == RUNE_STATUS_AVAILABLE and here <= 800 then
@@ -1596,7 +1655,15 @@ function GetDesireRaw()
 					end
 					-- Starting river gold/bounty sits on power-rune spots — gate early lane oscillation.
 					return give(RuneMode.ApplyEarlyLaneRuneGate(desire, runeInfo.distance, runeInfo.status, "power"))
-				elseif runeInfo.status == RUNE_STATUS_UNKNOWN and DotaTime() > 113 then
+				elseif
+					runeInfo.status == RUNE_STATUS_UNKNOWN
+					and DotaTime() > 113
+					and (
+						DotaTime() >= 6 * 60
+						or currentMinute % 2 == 0 and currentSecond <= 30
+						or currentMinute % 2 == 1 and currentSecond >= 53
+					)
+				then
 					if hasBottle or not Fu.IsEarlyGame() and botPosition <= 3 then
 						return give(
 							RuneMode.GetScaledDesire(BOT_MODE_DESIRE_HIGH, runeInfo.distance, searchRange * 2.5),
@@ -1620,7 +1687,7 @@ function GetDesireRaw()
 				elseif
 					runeInfo.status == RUNE_STATUS_UNKNOWN
 					and RuneMode.IsTeamMustSaveRune(runeInfo.location)
-					and DotaTime() > 113
+					and DotaTime() >= 6 * 60
 					and runeInfo.distance <= searchRange * 2
 				then
 					return give(
@@ -1649,26 +1716,39 @@ local nextPreHoldMoveTime = -math.huge
 function Think()
 	bot._runeDo = "fall"
 	if bot._waterWalk ~= nil then
-		if GetUnitToLocationDistance(bot, bot._waterWalk.loc) > 200 then
+		if GetUnitToLocationDistance(bot, bot._waterWalk.loc) > RuneRules.ON_SPOT then
+			bot._waterWalk.stopped = nil
 			bot:Action_MoveToLocation(bot._waterWalk.loc)
 			doing("water-walk")
 			return
 		end
-		-- On the spot: stand still, for Valve's item mode to take over and pick the rune up. Once per spawn, try
-		-- the pick-up order too (RuneMode.RiverPickupTry: does 7.42 allow it?).
+		if not bot._waterWalk.stopped then
+			bot._waterWalk.stopped = true
+			bot:Action_ClearActions(true)
+		end
+		-- On the spot: try Action_PickUpRune once (blocking Valve's item mode only for 2:00/4:00 top water
+		-- runes where it is proven to take them; non-blocking at 0:00 so Valve's item mode can take over at
+		-- any desire above RIVER_HOLD_DESIRE).
 		if DotaTime() >= bot._waterWalk.t0 then
-			pcall(RuneMode.RiverPickupTry, bot._waterWalk.id, bot._waterWalk.t0)
+			local holdItemMode = bot._waterWalk.t0 > 0 and bot._waterWalk.id == RUNE_POWERUP_1
+			pcall(RuneMode.RiverPickupTry, bot._waterWalk.id, bot._waterWalk.t0, holdItemMode)
 		end
 		doing("water-hold")
 		return
 	end
 	if bot._riverReturn ~= nil then
-		if GetUnitToLocationDistance(bot, bot._riverReturn.loc) > RIVER_SPOT_RADIUS then
+		if GetUnitToLocationDistance(bot, bot._riverReturn.loc) > RuneRules.ON_SPOT then
+			bot._riverReturn.stopped = nil
 			bot:Action_MoveToLocation(bot._riverReturn.loc)
 			doing("river-return-walk")
 			return
 		end
-		pcall(RuneMode.RiverPickupTry, bot._riverReturn.id, bot._riverReturn.spawn)
+		if not bot._riverReturn.stopped then
+			bot._riverReturn.stopped = true
+			bot:Action_ClearActions(true)
+		end
+		local holdItemMode = bot._riverReturn.spawn > 0 and bot._riverReturn.id == RUNE_POWERUP_1
+		pcall(RuneMode.RiverPickupTry, bot._riverReturn.id, bot._riverReturn.spawn, holdItemMode)
 		doing("river-return-hold")
 		return
 	end
@@ -2947,24 +3027,29 @@ function RuneMode.GetLaningRuneDesire(laningRuneRange)
 		elseif team == TEAM_RADIANT and botPosition == 5 or team == TEAM_DIRE and botPosition == 4 then
 			bountyRune = RUNE_BOUNTY_2
 		end
+		local bountyStatus = bountyRune ~= nil and GetRuneStatus(bountyRune) or nil
+		local bountyWindow = DotaTime() > 3 * 60 + 50
+			and (minute % 4 == 0 and second <= 15 or minute % 4 == 3 and second > 45)
 		if
 			bountyRune ~= nil
-			and RuneMode.ShouldCheckRuneStatus(bountyRune)
+			and (bountyStatus == RUNE_STATUS_AVAILABLE or bountyStatus == RUNE_STATUS_UNKNOWN and bountyWindow)
+			and not RuneMode.RuneSkipped(bountyRune)
 			and not RuneMode.IsHumanDangerPingedRune(bountyRune)
 			and not RuneMode.SkipSecondLaningRune(bountyRune)
+			and not RuneMode.IsEnemyPickRune(bountyRune)
 		then
 			local distance = GetUnitToLocationDistance(bot, GetRuneSpawnLocation(bountyRune))
 			if distance < laningRuneRange then
 				if bot.rune and bot.rune.normal then
 					bot.rune.normal.location = bountyRune
 					bot.rune.normal.distance = distance
-					bot.rune.normal.status = GetRuneStatus(bountyRune)
+					bot.rune.normal.status = bountyStatus
 					bot.rune.normal.type = GetRuneType(bountyRune)
 				end
 				return RuneMode.DesireForNearbyRune(
 					RuneMode.GetScaledDesire(BOT_MODE_DESIRE_VERYHIGH, distance, 3500),
 					distance,
-					GetRuneStatus(bountyRune)
+					bountyStatus
 				)
 			end
 		end
@@ -2973,12 +3058,16 @@ function RuneMode.GetLaningRuneDesire(laningRuneRange)
 	local bestDistance = laningRuneRange
 	local allRunes = { RUNE_BOUNTY_1, RUNE_BOUNTY_2, RUNE_POWERUP_1, RUNE_POWERUP_2 }
 	for _, runeId in pairs(allRunes) do
+		local loc = GetRuneSpawnLocation(runeId)
 		if
-			RuneMode.ShouldCheckRuneStatus(runeId)
+			GetRuneStatus(runeId) == RUNE_STATUS_AVAILABLE
+			and not RuneMode.RuneSkipped(runeId)
 			and not RuneMode.IsHumanDangerPingedRune(runeId)
 			and not RuneMode.IsAllyWithBottleCloser(runeId)
+			and not RuneMode.IsEnemyPickRune(runeId)
+			and RuneMode.IsTheClosestAlly(bot, loc)
 		then
-			local distance = GetUnitToLocationDistance(bot, GetRuneSpawnLocation(runeId))
+			local distance = GetUnitToLocationDistance(bot, loc)
 			if
 				not RuneMode.SidelaneSkipsRiver(runeId, distance)
 				and not RuneMode.SkipSecondLaningRune(runeId)

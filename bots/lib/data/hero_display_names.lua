@@ -129,6 +129,7 @@ local HeroDisplayNames = {
 		npc_dota_hero_ringmaster = "RingMaster",
 		npc_dota_hero_kez = "Kez",
 		npc_dota_hero_largo = "Largo",
+		npc_dota_hero_bex = "Bex & Bogg",
 	},
 	zh = {
 		npc_dota_hero_abaddon = "亚巴顿",
@@ -259,6 +260,7 @@ local HeroDisplayNames = {
 		npc_dota_hero_ringmaster = "百戏大王",
 		npc_dota_hero_kez = "凯",
 		npc_dota_hero_largo = "朗戈",
+		npc_dota_hero_bex = "Bex & Bogg",
 	},
 	ru = {
 		npc_dota_hero_abaddon = "Абаддон",
@@ -389,6 +391,7 @@ local HeroDisplayNames = {
 		npc_dota_hero_ringmaster = "Кольцмейстер",
 		npc_dota_hero_kez = "Кез",
 		npc_dota_hero_largo = "Large",
+		npc_dota_hero_bex = "Bex & Bogg",
 	},
 	ja = {
 		npc_dota_hero_abaddon = "アバドン",
@@ -519,6 +522,7 @@ local HeroDisplayNames = {
 		npc_dota_hero_ringmaster = "リングマスター",
 		npc_dota_hero_kez = "ケズ",
 		npc_dota_hero_largo = "Large",
+		npc_dota_hero_bex = "Bex & Bogg",
 	},
 }
 return HeroDisplayNames

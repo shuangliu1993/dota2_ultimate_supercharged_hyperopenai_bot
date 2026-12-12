@@ -75,7 +75,13 @@ function AttackMode.GetDesire()
 	end
 	if Fu.IsInLaningPhase() then
 		local nearbyCreeps = bot:GetNearbyCreeps(600, true)
-		if Fu.IsGoingOnSomeone(bot) and #nearbyCreeps >= 4 and bot:WasRecentlyDamagedByCreep(3.0) then
+		-- A human attack call is kept: creep damage does not drop it while the bot is still on the order.
+		if
+			Fu.IsGoingOnSomeone(bot)
+			and #nearbyCreeps >= 4
+			and bot:WasRecentlyDamagedByCreep(3.0)
+			and HumanOrders.AttackCallDesire(bot) == nil
+		then
 			return BOT_MODE_DESIRE_NONE
 		end
 	end
@@ -211,13 +217,36 @@ function AttackMode.GetDesire()
 			)
 		end
 	end
-	attackTarget.unit = bestTarget or AttackHelpers.GetWeakestNearbyHero(true, attackRange + 700)
-	-- The human's focus / gank target (#222, bots/lib/systems/human_orders.lua), when it is reachable within ~2s.
-	attackTarget.unit = HumanOrders.FocusTarget(bot, attackRange) or attackTarget.unit
+	-- The human's focus / gank target (#222), when it is reachable within ~2s. A forced attack call on that
+	-- hero outranks a tower-dive bail and the usual kill/safety math: nearby bots that are not retreating
+	-- commit (assemble walks the ones still out of reach).
+	local orderedTarget = HumanOrders.FocusTarget(bot, attackRange)
+	attackTarget.unit = orderedTarget or bestTarget or AttackHelpers.GetWeakestNearbyHero(true, attackRange + 700)
 	if Fu.IsValidHero(attackTarget.unit) then
 		attackTarget.id = attackTarget.unit:GetPlayerID()
 		attackTarget.location = attackTarget.unit:GetLocation()
 		attackTarget.locationFuture = attackTarget.unit:GetExtrapolatedLocation(5.0)
+	end
+	if orderedTarget ~= nil then
+		local callDesire = HumanOrders.AttackCallDesire(bot)
+		if callDesire ~= nil then
+			bot:SetTarget(orderedTarget)
+			return callDesire
+		end
+	end
+	-- Mouth of Madness: over 80 stacks and a spell ready is a kill (100 drives them onto their allies).
+	-- Stay on that hero instead of the usual kill/safety math, which walks away while the 2.5s debuff falls off.
+	if botName == "npc_dota_hero_bex" and hpRatio >= 0.25 then
+		local madTarget = Fu.BexMadnessCommit(bot)
+		if Fu.IsValidHero(madTarget) then
+			attackTarget.unit = madTarget
+			attackTarget.id = madTarget:GetPlayerID()
+			attackTarget.location = madTarget:GetLocation()
+			attackTarget.locationFuture = madTarget:GetExtrapolatedLocation(1.0)
+			bot:SetTarget(madTarget)
+			bot._bexMadCommitFrame = GameTime()
+			return BOT_MODE_DESIRE_ABSOLUTE + 0.2
+		end
 	end
 	if
 		bot:HasModifier("modifier_marci_unleash") and Fu.GetModifierTime(bot, "modifier_marci_unleash") > 3
@@ -559,6 +588,22 @@ function AttackMode.GetDesire()
 	return BOT_MODE_DESIRE_NONE
 end
 function AttackMode.Think()
+	-- A Madness cast (Howling Mass has a 1s cast point; Shriek has to tick) dies if this think attacks.
+	if bot.bexHoldMoveUntil ~= nil and DotaTime() < bot.bexHoldMoveUntil then
+		return
+	end
+	-- The roll counts as using an ability, so the check below would leave her drifting past a hero
+	-- who only needs another second of chew. Steer into the high-Madness target.
+	if botName == "npc_dota_hero_bex" then
+		local engorge = bot:GetAbilityByName("bex_engorge")
+		if engorge ~= nil and not engorge:IsNull() and not engorge:IsHidden() then
+			local madTarget = Fu.BexMadnessCommit(bot)
+			if Fu.IsValidHero(madTarget) then
+				bot:Action_MoveToLocation(madTarget:GetLocation())
+				return
+			end
+		end
+	end
 	if Fu.CanNotUseAction(bot) then
 		return
 	end

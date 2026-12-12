@@ -593,6 +593,7 @@ return {
 		sCnName = "克莱拉牧杖",
 		sEnName = "Crella's Crozier",
 	},
+	{ sRawName = "item_caduceus", sShortName = "itemNull", sCnName = "双蛇杖", sEnName = "Caduceus" },
 	{
 		sRawName = "item_dagger_of_ristul",
 		sShortName = "itemNull",

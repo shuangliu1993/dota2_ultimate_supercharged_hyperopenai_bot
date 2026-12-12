@@ -1665,6 +1665,9 @@ function X.ConsiderPostBlastEscape()
 		slot = bot:FindItemSlot("item_hurricane_pike")
 	end
 	if slot < 0 or slot > 5 then
+		slot = bot:FindItemSlot("item_caduceus")
+	end
+	if slot < 0 or slot > 5 then
 		return false
 	end
 	local force = bot:GetItemInSlot(slot)

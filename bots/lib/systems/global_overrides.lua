@@ -178,7 +178,13 @@ function _HandleIdleBotStateInner(bot)
 			idleCheck.idleSince = 0
 			return true
 		end
-		if idleTime > 5 and not bot:IsInvulnerable() then
+		local activeMode = bot:GetActiveMode()
+		if
+			idleTime > 5
+			and not bot:IsInvulnerable()
+			and activeMode ~= BOT_MODE_RUNE
+			and activeMode ~= BOT_MODE_ITEM
+		then
 			local lane = bot:GetAssignedLane() or LANE_MID
 			local laneFront = GetLaneFrontLocation(GetTeam(), lane, 0)
 			bot:Action_MoveToLocation(laneFront)
@@ -280,6 +286,10 @@ function GetTeamPlayers(team, useOriginal)
 		return originalGetTeamPlayers(team)
 	end
 	local players = originalGetTeamPlayers(team)
+	-- Nil while hero_selection.lua is still loading, before the lobby has players.
+	if type(players) ~= "table" then
+		return players
+	end
 	if team == TEAM_DIRE then
 		if cachedDirePlayers ~= nil then
 			return cachedDirePlayers
